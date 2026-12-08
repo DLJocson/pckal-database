@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/05_orders_and_fulfillment/05_shipments.sql
+    File: database/01_schema/e_orders_and_fulfillment/19_shipments.sql
     Table: Shipments
     Description: Stores shipment and delivery information
                  for vendor-specific suborders.

@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/02_product_catalog/04_gpu_specifications.sql
+    File: database/01_schema/b_product_catalog/08_gpu_specifications.sql
     Table: GPU_Specifications
     Description: Stores structured technical details for GPU products.
     Prerequisite Parent Tables: Products

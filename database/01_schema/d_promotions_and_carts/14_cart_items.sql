@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/04_promotions_and_carts/03_cart_items.sql
+    File: database/01_schema/d_promotions_and_carts/14_cart_items.sql
     Table: Cart_Items
     Description: Stores vendor listings and quantities currently
                  selected in a shopping cart.

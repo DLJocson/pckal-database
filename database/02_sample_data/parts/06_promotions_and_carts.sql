@@ -9,8 +9,8 @@
 
 USE pckal_db;
 
--- Status as of 2026-11-23: expired 1, 2, 4, 7 | active 3, 6, 8, 9
--- | upcoming 5, 10. Update this date when using the sample data later.
+-- Status as of 2026-12-08: expired 1, 2, 3, 4, 6, 7, 8
+-- | active 5, 9 | upcoming 10. Update this date when using the sample data later.
 INSERT INTO Promotions (promotion_id, vendor_product_id, discount_type, discount_value, start_date, end_date, created_at) VALUES
   (1, 12, 'percentage',   10.00,   '2026-09-01', '2026-09-30', '2026-08-25 09:00:00'),
   (2, 5,  'fixed_amount', 2000.00, '2026-09-15', '2026-10-15', '2026-09-10 09:00:00'),
@@ -21,7 +21,7 @@ INSERT INTO Promotions (promotion_id, vendor_product_id, discount_type, discount
   (7, 14, 'fixed_amount', 500.00,  '2026-10-05', '2026-10-12', '2026-10-01 09:00:00'),
   (8, 9,  'fixed_amount', 1000.00, '2026-11-18', '2026-11-25', '2026-11-15 09:00:00'),
   (9, 13, 'fixed_amount', 1500.00, '2026-11-10', '2026-12-10', '2026-11-05 09:00:00'),
-  (10,24, 'percentage',   10.00,   '2026-12-01', '2026-12-15', '2026-11-16 09:00:00');
+  (10,24, 'percentage',   10.00,   '2026-12-20', '2027-01-15', '2026-11-16 09:00:00');
 
 -- Customer carts (carts 4 and 5 became orders 10 and 11)
 INSERT INTO Shopping_Carts (cart_id, user_id, cart_status, created_at) VALUES

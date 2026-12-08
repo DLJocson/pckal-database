@@ -2,7 +2,7 @@
 
 **Target:** MySQL 8.0.16+  
 **Database:** `pckal_db`  
-**Total expected sample records:** 382 across 20 tables (on a clean database)
+**Total expected sample records:** 383 across 20 tables (on a clean database)
 
 ## Recommended approach: run one master file
 
@@ -57,7 +57,7 @@ Run each complete file below in numeric order, waiting for success before starti
 |---|---:|---|---:|
 | Roles | 3 | Categories | 10 |
 | Users | 19 | User_Roles | 20 |
-| Vendors | 10 | Products | 26 |
+| Vendors | 10 | Products | 27 |
 | CPU_Specifications | 10 | GPU_Specifications | 10 |
 | Vendor_Products | 36 | Inventory | 36 |
 | Inventory_Transactions | 65 | Promotions | 10 |
@@ -66,7 +66,7 @@ Run each complete file below in numeric order, waiting for success before starti
 | Order_Items | 25 | Payments | 13 |
 | Shipments | 16 | Reviews | 14 |
 
-The expected total is **382 rows**. `Roles` intentionally has three rows because the finalized schema defines only `customer`, `vendor`, and `administrator`. The 10-row guideline is met for all other tables.
+The expected total is **383 rows**. `Roles` intentionally has three rows because the finalized schema defines only `customer`, `vendor`, and `administrator`. The 10-row guideline is met for all other tables.
 
 ## Troubleshooting rules
 

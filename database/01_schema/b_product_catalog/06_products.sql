@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/02_product_catalog/02_products.sql
+    File: database/01_schema/b_product_catalog/06_products.sql
     Table: Products
     Description: Stores shared product information independently
                  of each vendor's listing, price, and stock.

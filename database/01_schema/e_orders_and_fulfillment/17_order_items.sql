@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/05_orders_and_fulfillment/03_order_items.sql
+    File: database/01_schema/e_orders_and_fulfillment/17_order_items.sql
     Table: Order_Items
     Description: Stores purchased line items and preserves the price
                  and discount used at checkout.

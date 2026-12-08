@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/02_product_catalog/01_categories.sql
+    File: database/01_schema/b_product_catalog/05_categories.sql
     Table: Categories
     Description: Maintains product classifications and optional
                  parent-child category grouping.

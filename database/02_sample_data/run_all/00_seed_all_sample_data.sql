@@ -176,8 +176,10 @@ SELECT (SELECT COUNT(*) FROM Users)      AS users_count,
 /*
     File: database/02_sample_data/parts/04_products_and_specs.sql
     Tables: Products, CPU_Specifications, GPU_Specifications
-    Description: Demo products (10 CPUs, 10 GPUs, and 6 other PC components)
+    Description: Demo products (10 CPUs, 10 GPUs, and 7 other PC components)
                  with structured specs for all CPU and GPU products.
+                 Product 27 is a standalone catalog item with no vendor
+                 listings or dependent records, for safe DELETE demos.
     Prerequisite: 02_categories.sql loaded.
 */
 
@@ -211,7 +213,8 @@ INSERT INTO Products (product_id, category_id, product_name, brand, model_number
   (23, 3, 'NVIDIA GeForce RTX 4090 24GB',               'NVIDIA',  'RTX 4090',    '24GB GDDR6X graphics card for demanding workloads.',     '2026-07-24 10:05:00'),
   (24, 3, 'AMD Radeon RX 7900 XTX 24GB',                'AMD',     'RX 7900 XTX', '24GB GDDR6 graphics card for high-end gaming.',          '2026-07-24 10:10:00'),
   (25, 3, 'AMD Radeon RX 7900 XT 20GB',                 'AMD',     'RX 7900 XT',  '20GB GDDR6 graphics card for enthusiast gaming.',        '2026-07-24 10:15:00'),
-  (26, 3, 'Intel Arc B580 12GB Graphics Card',          'Intel',   'Arc B580',    '12GB GDDR6 graphics card for modern gaming systems.',     '2026-07-24 10:20:00');
+  (26, 3, 'Intel Arc B580 12GB Graphics Card',          'Intel',   'Arc B580',    '12GB GDDR6 graphics card for modern gaming systems.',     '2026-07-24 10:20:00'),
+  (27, 8, 'SanDisk Ultra USB 3.0 Flash Drive 64GB',      'SanDisk', 'Ultra 64GB',  'Portable 64GB USB 3.0 flash drive for file storage and transfer.', '2026-07-25 09:00:00');
 
 -- CPU specs (products 1-5 and 17-21)
 INSERT INTO CPU_Specifications (product_id, socket_type, core_count, thread_count, base_clock_ghz, boost_clock_ghz, tdp_watts) VALUES
@@ -239,7 +242,7 @@ INSERT INTO GPU_Specifications (product_id, chipset, vram_capacity_gb, memory_ty
   (25, 'RX 7900 XT',     20, 'GDDR6',  'PCIe 4.0 x16', 315),
   (26, 'Arc B580',       12, 'GDDR6',  'PCIe 4.0 x8',  190);
 
--- Verification: expect 26 products, 10 CPU specifications, 10 GPU specifications
+-- Verification: expect 27 products, 10 CPU specifications, 10 GPU specifications
 SELECT (SELECT COUNT(*) FROM Products)           AS products_count,
        (SELECT COUNT(*) FROM CPU_Specifications) AS cpu_specs,
        (SELECT COUNT(*) FROM GPU_Specifications) AS gpu_specs;
@@ -377,8 +380,8 @@ SELECT (SELECT COUNT(*) FROM Vendor_Products)        AS listings,
 
 USE pckal_db;
 
--- Status as of 2026-11-23: expired 1, 2, 4, 7 | active 3, 6, 8, 9
--- | upcoming 5, 10. Update this date when using the sample data later.
+-- Status as of 2026-12-08: expired 1, 2, 3, 4, 6, 7, 8
+-- | active 5, 9 | upcoming 10. Update this date when using the sample data later.
 INSERT INTO Promotions (promotion_id, vendor_product_id, discount_type, discount_value, start_date, end_date, created_at) VALUES
   (1, 12, 'percentage',   10.00,   '2026-09-01', '2026-09-30', '2026-08-25 09:00:00'),
   (2, 5,  'fixed_amount', 2000.00, '2026-09-15', '2026-10-15', '2026-09-10 09:00:00'),
@@ -389,7 +392,7 @@ INSERT INTO Promotions (promotion_id, vendor_product_id, discount_type, discount
   (7, 14, 'fixed_amount', 500.00,  '2026-10-05', '2026-10-12', '2026-10-01 09:00:00'),
   (8, 9,  'fixed_amount', 1000.00, '2026-11-18', '2026-11-25', '2026-11-15 09:00:00'),
   (9, 13, 'fixed_amount', 1500.00, '2026-11-10', '2026-12-10', '2026-11-05 09:00:00'),
-  (10,24, 'percentage',   10.00,   '2026-12-01', '2026-12-15', '2026-11-16 09:00:00');
+  (10,24, 'percentage',   10.00,   '2026-12-20', '2027-01-15', '2026-11-16 09:00:00');
 
 -- Customer carts (carts 4 and 5 became orders 10 and 11)
 INSERT INTO Shopping_Carts (cart_id, user_id, cart_status, created_at) VALUES
@@ -546,7 +549,7 @@ INSERT INTO Shipments (shipment_id, vendor_order_id, carrier_name, tracking_numb
   (10, 9,  'LBC Express',   'LBC-1000005', 'delivered', '2026-10-19 10:00:00', '2026-10-25 16:00:00'),
   (11, 10, 'Flash Express', 'FE-3000003',  'delivered', '2026-11-03 09:00:00', '2026-11-08 10:00:00'),
   (12, 11, 'LBC Express',   'LBC-1000006', 'shipped',   '2026-11-13 09:00:00', NULL),
-  (13, 12, NULL,            NULL,          'packed',    NULL,                  NULL),
+  (13, 12, NULL,            NULL,          'pending',   NULL,                  NULL),
   (14, 13, NULL,            NULL,          'pending',   NULL,                  NULL),
   (15, 15, NULL,            NULL,          'packed',    NULL,                  NULL),
   (16, 17, 'J&T Express',   'JT-2000004',  'delivered', '2026-11-06 09:00:00', '2026-11-13 14:00:00');
@@ -566,7 +569,7 @@ INSERT INTO Reviews (review_id, order_item_id, product_rating, seller_rating, re
   (10, 14, 5, 5,    'Fast delivery and well packed.',                          '2026-10-26 09:00:00'),
   (11, 15, 4, 4,    'Sharp picture, but the stand is a bit wobbly.',           '2026-10-26 09:10:00'),
   (12, 16, 4, 5,    'Good card for the price.',                                '2026-11-09 13:00:00'),
-  (13, 17, 5, 5,    'Very good value CPU.',                                    '2026-11-09 13:05:00'),
+  (13, 2,  5, 5,    'Very good value for a budget mouse.',                     '2026-08-11 09:30:00'),
   (14, 24, 5, 5,    'Runs everything at high settings.',                       '2026-11-14 18:00:00');
 
 -- Stock movements caused by the orders above, in date order so stock never
@@ -632,7 +635,7 @@ FROM (
     UNION ALL SELECT 'Users', 19, (SELECT COUNT(*) FROM Users)
     UNION ALL SELECT 'User_Roles', 20, (SELECT COUNT(*) FROM User_Roles)
     UNION ALL SELECT 'Vendors', 10, (SELECT COUNT(*) FROM Vendors)
-    UNION ALL SELECT 'Products', 26, (SELECT COUNT(*) FROM Products)
+    UNION ALL SELECT 'Products', 27, (SELECT COUNT(*) FROM Products)
     UNION ALL SELECT 'CPU_Specifications', 10, (SELECT COUNT(*) FROM CPU_Specifications)
     UNION ALL SELECT 'GPU_Specifications', 10, (SELECT COUNT(*) FROM GPU_Specifications)
     UNION ALL SELECT 'Vendor_Products', 36, (SELECT COUNT(*) FROM Vendor_Products)
@@ -651,7 +654,7 @@ FROM (
 ORDER BY table_name;
 
 SELECT SUM(row_count) AS total_seeded_rows,
-       CASE WHEN SUM(row_count) = 382 THEN 'PASS' ELSE 'CHECK' END AS total_validation
+       CASE WHEN SUM(row_count) = 383 THEN 'PASS' ELSE 'CHECK' END AS total_validation
 FROM (
     SELECT COUNT(*) AS row_count FROM Roles
     UNION ALL SELECT COUNT(*) FROM Categories

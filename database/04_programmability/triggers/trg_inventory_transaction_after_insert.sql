@@ -22,7 +22,8 @@ BEGIN
     SELECT quantity_on_hand
       INTO v_current_stock
       FROM Inventory
-     WHERE vendor_product_id = NEW.vendor_product_id;
+     WHERE vendor_product_id = NEW.vendor_product_id
+     FOR UPDATE;
 
     IF v_current_stock IS NULL THEN
         SIGNAL SQLSTATE '45000'

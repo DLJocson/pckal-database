@@ -13,7 +13,7 @@ FROM (
     UNION ALL SELECT 'Users', 19, (SELECT COUNT(*) FROM Users)
     UNION ALL SELECT 'User_Roles', 20, (SELECT COUNT(*) FROM User_Roles)
     UNION ALL SELECT 'Vendors', 10, (SELECT COUNT(*) FROM Vendors)
-    UNION ALL SELECT 'Products', 26, (SELECT COUNT(*) FROM Products)
+    UNION ALL SELECT 'Products', 27, (SELECT COUNT(*) FROM Products)
     UNION ALL SELECT 'CPU_Specifications', 10, (SELECT COUNT(*) FROM CPU_Specifications)
     UNION ALL SELECT 'GPU_Specifications', 10, (SELECT COUNT(*) FROM GPU_Specifications)
     UNION ALL SELECT 'Vendor_Products', 36, (SELECT COUNT(*) FROM Vendor_Products)
@@ -32,7 +32,7 @@ FROM (
 ORDER BY table_name;
 
 SELECT SUM(actual_rows) AS total_seeded_rows,
-       CASE WHEN SUM(actual_rows) = 382 THEN 'PASS' ELSE 'CHECK' END AS total_validation
+       CASE WHEN SUM(actual_rows) = 383 THEN 'PASS' ELSE 'CHECK' END AS total_validation
 FROM (
     SELECT COUNT(*) AS actual_rows FROM Roles
     UNION ALL SELECT COUNT(*) FROM Categories

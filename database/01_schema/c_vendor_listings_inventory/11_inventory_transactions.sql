@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/03_vendor_listings_inventory/03_inventory_transactions.sql
+    File: database/01_schema/c_vendor_listings_inventory/11_inventory_transactions.sql
     Table: Inventory_Transactions
     Description: Records restocks, sales deductions, returns,
                  and manual stock adjustments.

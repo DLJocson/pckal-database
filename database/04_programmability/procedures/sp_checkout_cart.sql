@@ -39,6 +39,7 @@ BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
+        DROP TEMPORARY TABLE IF EXISTS tmp_checkout_inventory;
         SET p_order_id = NULL;
         RESIGNAL;
     END;
@@ -87,30 +88,63 @@ BEGIN
             SET MESSAGE_TEXT = 'Checkout failed: shopping cart is empty.';
     END IF;
 
-    -- Lock inventory rows for items in this cart to prevent concurrent overselling
+    -- Lock the current inventory rows for listings in this cart.
+    -- INSERT ... SELECT ... FOR UPDATE is a locking read, so it sees the
+    -- latest committed quantities instead of this transaction's snapshot.
+    DROP TEMPORARY TABLE IF EXISTS tmp_checkout_inventory;
+    CREATE TEMPORARY TABLE tmp_checkout_inventory (
+        vendor_product_id INT PRIMARY KEY,
+        quantity_on_hand  INT NOT NULL
+    );
+
+    INSERT INTO tmp_checkout_inventory (vendor_product_id, quantity_on_hand)
+    SELECT inv.vendor_product_id, inv.quantity_on_hand
+      FROM Inventory inv
+     WHERE inv.vendor_product_id IN (
+               SELECT ci.vendor_product_id
+                 FROM Cart_Items ci
+                WHERE ci.cart_id = p_cart_id
+           )
+     FOR UPDATE;
+
+    -- Every cart item must have an inventory record before any order rows
+    -- are written.
     SELECT COUNT(*)
       INTO v_invalid_count
-      FROM (
-          SELECT ci.cart_item_id
-            FROM Cart_Items ci
-            JOIN Vendor_Products vp ON vp.vendor_product_id = ci.vendor_product_id
-            JOIN Vendors v ON v.vendor_id = vp.vendor_id
-            JOIN Inventory inv ON inv.vendor_product_id = vp.vendor_product_id
-           WHERE ci.cart_id = p_cart_id
-           FOR UPDATE
-      ) locked_items
-      JOIN Cart_Items ci2 ON ci2.cart_item_id = locked_items.cart_item_id
-      JOIN Vendor_Products vp2 ON vp2.vendor_product_id = ci2.vendor_product_id
-      JOIN Vendors v2 ON v2.vendor_id = vp2.vendor_id
-      JOIN Inventory inv2 ON inv2.vendor_product_id = vp2.vendor_product_id
-     WHERE vp2.listing_status <> 'active'
-        OR v2.account_status <> 'active'
-        OR inv2.quantity_on_hand < ci2.quantity;
+      FROM Cart_Items ci
+     WHERE ci.cart_id = p_cart_id
+       AND NOT EXISTS (
+               SELECT 1
+                 FROM tmp_checkout_inventory inv
+                WHERE inv.vendor_product_id = ci.vendor_product_id
+           );
+
+    IF v_invalid_count > 0 THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Checkout failed: one or more cart items have no inventory record.';
+    END IF;
+
+    -- Reject items that are inactive, sold by a suspended vendor, or exceed stock.
+    SELECT COUNT(*)
+      INTO v_invalid_count
+      FROM Cart_Items ci
+      JOIN Vendor_Products vp ON vp.vendor_product_id = ci.vendor_product_id
+      JOIN Vendors v ON v.vendor_id = vp.vendor_id
+      JOIN tmp_checkout_inventory inv
+        ON inv.vendor_product_id = vp.vendor_product_id
+     WHERE ci.cart_id = p_cart_id
+       AND (
+               vp.listing_status <> 'active'
+            OR v.account_status <> 'active'
+            OR inv.quantity_on_hand < ci.quantity
+           );
 
     IF v_invalid_count > 0 THEN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Checkout failed: one or more items are inactive, unavailable, or exceed stock.';
     END IF;
+
+    DROP TEMPORARY TABLE tmp_checkout_inventory;
 
     -- Create parent order
     INSERT INTO Orders (user_id, shipping_address, order_date, completion_date, order_status)

@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/05_orders_and_fulfillment/04_payments.sql
+    File: database/01_schema/e_orders_and_fulfillment/18_payments.sql
     Table: Payments
     Description: Stores one simulated payment record for each
                  customer order.

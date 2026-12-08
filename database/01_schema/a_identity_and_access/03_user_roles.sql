@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/01_identity_and_access/03_user_roles.sql
+    File: database/01_schema/a_identity_and_access/03_user_roles.sql
     Table: User_Roles
     Description: Associates users with one or more application-level roles.
     Prerequisite Parent Tables: Users, Roles

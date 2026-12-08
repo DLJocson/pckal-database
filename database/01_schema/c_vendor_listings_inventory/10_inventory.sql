@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/03_vendor_listings_inventory/02_inventory.sql
+    File: database/01_schema/c_vendor_listings_inventory/10_inventory.sql
     Table: Inventory
     Description: Stores the current stock balance and low-stock threshold
                  for each vendor listing.

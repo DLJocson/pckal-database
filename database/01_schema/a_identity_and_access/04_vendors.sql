@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/01_identity_and_access/04_vendors.sql
+    File: database/01_schema/a_identity_and_access/04_vendors.sql
     Table: Vendors
     Description: Stores seller profile and storefront information linked
                  to a user account.

@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/01_identity_and_access/01_users.sql
+    File: database/01_schema/a_identity_and_access/01_users.sql
     Table: Users
     Description: Stores customer, vendor-account owner, and marketplace
                  administrator account information.

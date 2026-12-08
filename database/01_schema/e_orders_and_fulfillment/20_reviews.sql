@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/05_orders_and_fulfillment/06_reviews.sql
+    File: database/01_schema/e_orders_and_fulfillment/20_reviews.sql
     Table: Reviews
     Description: Stores product feedback and, optionally,
                  a separate seller rating for the same purchased item.

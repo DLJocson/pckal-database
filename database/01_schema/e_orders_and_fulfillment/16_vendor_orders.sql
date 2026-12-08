@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/05_orders_and_fulfillment/02_vendor_orders.sql
+    File: database/01_schema/e_orders_and_fulfillment/16_vendor_orders.sql
     Table: Vendor_Orders
     Description: Splits a customer order into seller-specific suborders.
     Prerequisite Parent Tables: Orders, Vendors

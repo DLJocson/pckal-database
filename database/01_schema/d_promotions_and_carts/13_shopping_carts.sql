@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/04_promotions_and_carts/02_shopping_carts.sql
+    File: database/01_schema/d_promotions_and_carts/13_shopping_carts.sql
     Table: Shopping_Carts
     Description: Stores shopping cart records owned by customers.
     Prerequisite Parent Tables: Users

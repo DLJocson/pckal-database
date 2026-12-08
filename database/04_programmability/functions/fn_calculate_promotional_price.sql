@@ -5,7 +5,7 @@
                  given reference date (defaults to CURDATE() if NULL). Applies
                  any matching fixed_amount or percentage promotion and prevents
                  negative prices.
-    Prerequisite(s): 01_schema/.../09_vendor_products.sql, 12_promotions.sql
+    Prerequisite(s): 01_schema/.../04_vendors.sql, 09_vendor_products.sql, 12_promotions.sql
 */
 
 USE pckal_db;
@@ -22,6 +22,8 @@ RETURNS DECIMAL(10,2)
 READS SQL DATA
 BEGIN
     DECLARE v_regular_price DECIMAL(10,2);
+    DECLARE v_listing_status VARCHAR(20);
+    DECLARE v_vendor_status VARCHAR(20);
     DECLARE v_discount_type ENUM('fixed_amount', 'percentage');
     DECLARE v_discount_value DECIMAL(10,2);
     DECLARE v_effective_date DATE;
@@ -29,13 +31,20 @@ BEGIN
 
     SET v_effective_date = COALESCE(p_reference_date, CURDATE());
 
-    SELECT price
-      INTO v_regular_price
-      FROM Vendor_Products
-     WHERE vendor_product_id = p_vendor_product_id;
+    SELECT vp.price, vp.listing_status, v.account_status
+      INTO v_regular_price, v_listing_status, v_vendor_status
+      FROM Vendor_Products vp
+      JOIN Vendors v ON v.vendor_id = vp.vendor_id
+     WHERE vp.vendor_product_id = p_vendor_product_id;
 
     IF v_regular_price IS NULL THEN
         RETURN NULL;
+    END IF;
+
+    -- Inactive listings and suspended/deactivated vendors sell at the
+    -- regular un-discounted price.
+    IF v_listing_status <> 'active' OR v_vendor_status <> 'active' THEN
+        RETURN v_regular_price;
     END IF;
 
     SELECT discount_type, discount_value

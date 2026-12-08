@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/03_vendor_listings_inventory/01_vendor_products.sql
+    File: database/01_schema/c_vendor_listings_inventory/09_vendor_products.sql
     Table: Vendor_Products
     Description: Represents a vendor-specific listing of a shared product.
     Prerequisite Parent Tables: Vendors, Products

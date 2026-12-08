@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/05_orders_and_fulfillment/01_orders.sql
+    File: database/01_schema/e_orders_and_fulfillment/15_orders.sql
     Table: Orders
     Description: Stores the main customer checkout transaction,
                  including the shipping address captured at checkout.

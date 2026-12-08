@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/02_product_catalog/03_cpu_specifications.sql
+    File: database/01_schema/b_product_catalog/07_cpu_specifications.sql
     Table: CPU_Specifications
     Description: Stores structured technical details for CPU products.
     Prerequisite Parent Tables: Products

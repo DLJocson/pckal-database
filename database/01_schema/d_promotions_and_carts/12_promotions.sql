@@ -1,5 +1,5 @@
 /*
-    File: database/01_schema/04_promotions_and_carts/01_promotions.sql
+    File: database/01_schema/d_promotions_and_carts/12_promotions.sql
     Table: Promotions
     Description: Stores fixed-amount or percentage discounts
                  for individual vendor listings.

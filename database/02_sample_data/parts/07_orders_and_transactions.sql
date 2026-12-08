@@ -110,7 +110,7 @@ INSERT INTO Shipments (shipment_id, vendor_order_id, carrier_name, tracking_numb
   (10, 9,  'LBC Express',   'LBC-1000005', 'delivered', '2026-10-19 10:00:00', '2026-10-25 16:00:00'),
   (11, 10, 'Flash Express', 'FE-3000003',  'delivered', '2026-11-03 09:00:00', '2026-11-08 10:00:00'),
   (12, 11, 'LBC Express',   'LBC-1000006', 'shipped',   '2026-11-13 09:00:00', NULL),
-  (13, 12, NULL,            NULL,          'packed',    NULL,                  NULL),
+  (13, 12, NULL,            NULL,          'pending',   NULL,                  NULL),
   (14, 13, NULL,            NULL,          'pending',   NULL,                  NULL),
   (15, 15, NULL,            NULL,          'packed',    NULL,                  NULL),
   (16, 17, 'J&T Express',   'JT-2000004',  'delivered', '2026-11-06 09:00:00', '2026-11-13 14:00:00');
@@ -130,7 +130,7 @@ INSERT INTO Reviews (review_id, order_item_id, product_rating, seller_rating, re
   (10, 14, 5, 5,    'Fast delivery and well packed.',                          '2026-10-26 09:00:00'),
   (11, 15, 4, 4,    'Sharp picture, but the stand is a bit wobbly.',           '2026-10-26 09:10:00'),
   (12, 16, 4, 5,    'Good card for the price.',                                '2026-11-09 13:00:00'),
-  (13, 17, 5, 5,    'Very good value CPU.',                                    '2026-11-09 13:05:00'),
+  (13, 2,  5, 5,    'Very good value for a budget mouse.',                     '2026-08-11 09:30:00'),
   (14, 24, 5, 5,    'Runs everything at high settings.',                       '2026-11-14 18:00:00');
 
 -- Stock movements caused by the orders above, in date order so stock never

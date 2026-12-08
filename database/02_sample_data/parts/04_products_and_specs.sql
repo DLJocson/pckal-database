@@ -1,8 +1,10 @@
 /*
     File: database/02_sample_data/parts/04_products_and_specs.sql
     Tables: Products, CPU_Specifications, GPU_Specifications
-    Description: Demo products (10 CPUs, 10 GPUs, and 6 other PC components)
+    Description: Demo products (10 CPUs, 10 GPUs, and 7 other PC components)
                  with structured specs for all CPU and GPU products.
+                 Product 27 is a standalone catalog item with no vendor
+                 listings or dependent records, for safe DELETE demos.
     Prerequisite: 02_categories.sql loaded.
 */
 
@@ -36,7 +38,8 @@ INSERT INTO Products (product_id, category_id, product_name, brand, model_number
   (23, 3, 'NVIDIA GeForce RTX 4090 24GB',               'NVIDIA',  'RTX 4090',    '24GB GDDR6X graphics card for demanding workloads.',     '2026-07-24 10:05:00'),
   (24, 3, 'AMD Radeon RX 7900 XTX 24GB',                'AMD',     'RX 7900 XTX', '24GB GDDR6 graphics card for high-end gaming.',          '2026-07-24 10:10:00'),
   (25, 3, 'AMD Radeon RX 7900 XT 20GB',                 'AMD',     'RX 7900 XT',  '20GB GDDR6 graphics card for enthusiast gaming.',        '2026-07-24 10:15:00'),
-  (26, 3, 'Intel Arc B580 12GB Graphics Card',          'Intel',   'Arc B580',    '12GB GDDR6 graphics card for modern gaming systems.',     '2026-07-24 10:20:00');
+  (26, 3, 'Intel Arc B580 12GB Graphics Card',          'Intel',   'Arc B580',    '12GB GDDR6 graphics card for modern gaming systems.',     '2026-07-24 10:20:00'),
+  (27, 8, 'SanDisk Ultra USB 3.0 Flash Drive 64GB',      'SanDisk', 'Ultra 64GB',  'Portable 64GB USB 3.0 flash drive for file storage and transfer.', '2026-07-25 09:00:00');
 
 -- CPU specs (products 1-5 and 17-21)
 INSERT INTO CPU_Specifications (product_id, socket_type, core_count, thread_count, base_clock_ghz, boost_clock_ghz, tdp_watts) VALUES
@@ -64,7 +67,7 @@ INSERT INTO GPU_Specifications (product_id, chipset, vram_capacity_gb, memory_ty
   (25, 'RX 7900 XT',     20, 'GDDR6',  'PCIe 4.0 x16', 315),
   (26, 'Arc B580',       12, 'GDDR6',  'PCIe 4.0 x8',  190);
 
--- Verification: expect 26 products, 10 CPU specifications, 10 GPU specifications
+-- Verification: expect 27 products, 10 CPU specifications, 10 GPU specifications
 SELECT (SELECT COUNT(*) FROM Products)           AS products_count,
        (SELECT COUNT(*) FROM CPU_Specifications) AS cpu_specs,
        (SELECT COUNT(*) FROM GPU_Specifications) AS gpu_specs;
