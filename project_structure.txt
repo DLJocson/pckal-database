@@ -1,0 +1,95 @@
+c:\Users\dljocson\Documents\GitHub\pckal-database
+├── database
+│   ├── 01_schema
+│   │   ├── a_identity_and_access
+│   │   │   ├── 01_users.sql
+│   │   │   ├── 02_roles.sql
+│   │   │   ├── 03_user_roles.sql
+│   │   │   └── 04_vendors.sql
+│   │   ├── b_product_catalog
+│   │   │   ├── 05_categories.sql
+│   │   │   ├── 06_products.sql
+│   │   │   ├── 07_cpu_specifications.sql
+│   │   │   └── 08_gpu_specifications.sql
+│   │   ├── c_vendor_listings_inventory
+│   │   │   ├── 09_vendor_products.sql
+│   │   │   ├── 10_inventory.sql
+│   │   │   └── 11_inventory_transactions.sql
+│   │   ├── d_promotions_and_carts
+│   │   │   ├── 12_promotions.sql
+│   │   │   ├── 13_shopping_carts.sql
+│   │   │   └── 14_cart_items.sql
+│   │   ├── e_orders_and_fulfillment
+│   │   │   ├── 15_orders.sql
+│   │   │   ├── 16_vendor_orders.sql
+│   │   │   ├── 17_order_items.sql
+│   │   │   ├── 18_payments.sql
+│   │   │   ├── 19_shipments.sql
+│   │   │   └── 20_reviews.sql
+│   │   └── 00_create_database.sql
+│   ├── 02_sample_data
+│   │   ├── parts
+│   │   │   ├── 01_roles.sql
+│   │   │   ├── 02_categories.sql
+│   │   │   ├── 03_users_and_vendors.sql
+│   │   │   ├── 04_products_and_specs.sql
+│   │   │   ├── 05_vendor_listings_and_inventory.sql
+│   │   │   ├── 06_promotions_and_carts.sql
+│   │   │   └── 07_orders_and_transactions.sql
+│   │   ├── run_all
+│   │   │   └── 00_seed_all_sample_data.sql
+│   │   ├── verification
+│   │   │   ├── 00_check_schema_ready.sql
+│   │   │   ├── 01_verify_row_counts.sql
+│   │   │   └── 02_verify_referential_integrity.sql
+│   │   └── execution_order.md
+│   ├── 03_queries
+│   │   ├── a_crud
+│   │   │   └── users_and_vendors.sql
+│   │   ├── b_retrieval
+│   │   │   └── product_search.sql
+│   │   └── c_reports
+│   │       └── inventory_reports.sql
+│   ├── 04_programmability
+│   │   ├── functions
+│   │   │   ├── fn_calculate_order_total.sql
+│   │   │   └── fn_calculate_promotional_price.sql
+│   │   ├── procedures
+│   │   │   ├── sp_adjust_inventory.sql
+│   │   │   ├── sp_checkout_cart.sql
+│   │   │   └── sp_update_vendor_order_status.sql
+│   │   ├── triggers
+│   │   │   ├── trg_inventory_transaction_after_insert.sql
+│   │   │   ├── trg_promotion_before_insert.sql
+│   │   │   └── trg_promotion_before_update.sql
+│   │   └── views
+│   │       ├── vw_active_promotions.sql
+│   │       ├── vw_best_selling_products.sql
+│   │       ├── vw_low_stock_inventory.sql
+│   │       ├── vw_monthly_sales.sql
+│   │       ├── vw_product_catalog.sql
+│   │       ├── vw_product_ratings.sql
+│   │       ├── vw_vendor_listing_pricing.sql
+│   │       ├── vw_vendor_ratings.sql
+│   │       └── vw_vendor_sales_summary.sql
+│   ├── 05_security
+│   │   └── 01_create_mysql_roles.sql
+│   ├── 06_performance
+│   │   ├── explain
+│   │   │   └── product_search_explain.sql
+│   │   └── indexes
+│   │       └── catalog_indexes.sql
+│   ├── 07_backup_recovery
+│   │   └── backup_database.ps1
+│   └── 08_tests
+│       ├── concurrency
+│       │   └── session_a.sql
+│       └── schema_validation.sql
+├── docs
+│   ├── data_dictionary.pdf
+│   ├── execution_order.md
+│   └── project_proposal.pdf
+├── .gitattributes
+├── README.md
+├── project_structure.txt
+└── project_tree.py
