@@ -12,7 +12,7 @@ MySQL server port. Default: 3306.
 .PARAMETER User
 MySQL login user.
 .PARAMETER Password
-Optional password. Prefer MYSQL_PWD or -Credential.
+Optional SecureString password. Prefer MYSQL_PWD or -Credential.
 .PARAMETER Credential
 Optional PSCredential.
 .PARAMETER Recreate
@@ -28,7 +28,7 @@ param(
     [string]$HostName = '127.0.0.1',
     [int]$Port = 3306,
     [string]$User = 'root',
-    [string]$Password,
+    [System.Security.SecureString]$Password,
     [System.Management.Automation.PSCredential]$Credential,
     [switch]$Recreate,
     [switch]$Verify
@@ -40,7 +40,16 @@ if ($Credential) {
     $User = $Credential.UserName
     $Password = $Credential.GetNetworkCredential().Password
 }
-elseif ([string]::IsNullOrWhiteSpace($Password)) {
+elseif ($Password) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Password)
+    try {
+        $Password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+    }
+    finally {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+    }
+}
+else {
     $Password = $env:MYSQL_PWD
 }
 
