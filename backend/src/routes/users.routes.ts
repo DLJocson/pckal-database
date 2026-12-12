@@ -15,7 +15,7 @@ export const usersRouter = Router();
 
 usersRouter.get('/me', authenticate, requireAuth, async (req, res, next) => {
   try {
-    res.json(await getProfile(req.user!.sub));
+    res.json(await getProfile(req.user!.sub, req.user!.activeRole));
   } catch (err) {
     next(err);
   }
@@ -23,8 +23,8 @@ usersRouter.get('/me', authenticate, requireAuth, async (req, res, next) => {
 
 usersRouter.patch('/me', authenticate, requireAuth, validate({ body: updateProfileSchema }), async (req, res, next) => {
   try {
-    const body = req.validated?.body as Parameters<typeof updateProfile>[1];
-    res.json(await updateProfile(req.user!.sub, body));
+    const body = req.validated?.body as Parameters<typeof updateProfile>[2];
+    res.json(await updateProfile(req.user!.sub, req.user!.activeRole, body));
   } catch (err) {
     next(err);
   }

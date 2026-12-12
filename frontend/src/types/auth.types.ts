@@ -31,5 +31,5 @@ export interface AuthMeResponse extends AuthUser {
 
 export interface SwitchContextResponse {
   token: string;
-  user: AuthUser;
+  activeRole: RoleName;
 }

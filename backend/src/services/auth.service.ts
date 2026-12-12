@@ -111,7 +111,7 @@ export async function login(input: LoginRequest): Promise<LoginResponse> {
   };
 }
 
-export async function me(userId: number): Promise<AuthMeResponse> {
+export async function me(userId: number, activeRole: RoleName): Promise<AuthMeResponse> {
   const [rows] = await readonlyPool.query<UserRow[]>(
     `SELECT user_id, username, email, password_hash, full_name, phone_number,
             default_shipping_address, account_status, created_at
@@ -130,7 +130,7 @@ export async function me(userId: number): Promise<AuthMeResponse> {
     address: user.default_shipping_address,
     status: user.account_status,
     roles,
-    activeRole: roles.includes('customer') ? 'customer' : roles[0] ?? 'customer',
+    activeRole: roles.includes(activeRole) ? activeRole : roles[0] ?? 'customer',
     vendorId: vendor?.vendor_id ?? null,
     vendorName: vendor?.store_name ?? null,
   };

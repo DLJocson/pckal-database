@@ -9,7 +9,7 @@ import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { appPool } from '../config/database.config';
 import { HttpError } from '../middleware/authentication.middleware';
 import { hashPassword, me, verifyPassword } from './auth.service';
-import type { AuthMeResponse } from '../types/auth.types';
+import type { AuthMeResponse, RoleName } from '../types/auth.types';
 
 type UpdateProfileRequest = {
   fullName?: string;
@@ -34,11 +34,11 @@ interface UserRow extends RowDataPacket {
   created_at: Date | string;
 }
 
-export async function getProfile(userId: number): Promise<AuthMeResponse> {
-  return me(userId);
+export async function getProfile(userId: number, activeRole: RoleName): Promise<AuthMeResponse> {
+  return me(userId, activeRole);
 }
 
-export async function updateProfile(userId: number, input: UpdateProfileRequest): Promise<AuthMeResponse> {
+export async function updateProfile(userId: number, activeRole: RoleName, input: UpdateProfileRequest): Promise<AuthMeResponse> {
   const [rows] = await appPool.query<UserRow[]>(
     `SELECT user_id, password_hash FROM Users WHERE user_id = ?`,
     [userId],
@@ -73,5 +73,5 @@ export async function updateProfile(userId: number, input: UpdateProfileRequest)
     );
   }
 
-  return me(userId);
+  return me(userId, activeRole);
 }

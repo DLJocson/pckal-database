@@ -24,7 +24,7 @@ authRouter.post('/login', validate({ body: loginSchema }), async (req, res, next
 
 authRouter.get('/me', authenticate, requireAuth, async (req, res, next) => {
   try {
-    res.json(await me(req.user!.sub));
+    res.json(await me(req.user!.sub, req.user!.activeRole));
   } catch (err) {
     next(err);
   }
