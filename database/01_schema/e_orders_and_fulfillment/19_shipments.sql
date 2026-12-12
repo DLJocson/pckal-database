@@ -18,7 +18,8 @@ CREATE TABLE Shipments (
                          'packed',
                          'shipped',
                          'delivered',
-                         'returned'
+                         'returned',
+                         'cancelled'
                      ) NOT NULL DEFAULT 'pending',
     shipped_at       DATETIME NULL,
     delivered_at     DATETIME NULL,

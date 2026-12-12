@@ -13,7 +13,7 @@ START TRANSACTION;
 -- CREATE: new user, two roles, and a vendor profile
 INSERT INTO Users (username, email, password_hash, full_name, phone_number)
 VALUES ('demo_vendor_zoe', 'zoe.lim@demo.example',
-        '$2y$10$DEMOONLYfakehashvalue000000000000000000000000000099',
+        '$2y$10$oGgMW28XgAx2dPW12YAXHu6ZO.lHntwXWn4flrIKyBMJhBtWiEuhS',
         'Zoe Lim', '09190000099');
 SET @new_user_id = LAST_INSERT_ID();
 

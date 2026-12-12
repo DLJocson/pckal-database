@@ -27,6 +27,7 @@ CREATE PROCEDURE sp_checkout_cart(
     IN  p_transaction_reference VARCHAR(100),
     OUT p_order_id              BIGINT
 )
+SQL SECURITY DEFINER
 BEGIN
     DECLARE v_cart_status VARCHAR(20);
     DECLARE v_user_status VARCHAR(20);

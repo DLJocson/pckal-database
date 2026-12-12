@@ -17,6 +17,7 @@ CREATE FUNCTION fn_calculate_order_total(
     p_order_id BIGINT
 )
 RETURNS DECIMAL(12,2)
+SQL SECURITY DEFINER
 READS SQL DATA
 BEGIN
     DECLARE v_order_total DECIMAL(12,2);

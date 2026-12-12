@@ -1,10 +1,15 @@
 /*
     File: database/04_programmability/procedures/sp_update_vendor_order_status.sql
-    Table(s): Vendor_Orders, Orders, Payments
-    Description: Updates a vendor suborder's status and synchronizes the parent
+    Table(s): Vendor_Orders, Orders, Payments, Shipments, Inventory_Transactions
+    Description: Updates a vendor suborder's status, synchronizes the parent
                  order status and completion_date when all suborders are
-                 completed or cancelled.
-    Prerequisite(s): 01_schema/.../15_orders.sql, 16_vendor_orders.sql, 18_payments.sql
+                 completed or cancelled, syncs shipment status/timestamps, and
+                 restores stock through Inventory_Transactions on cancellation.
+                 Requires explicit carrier_name and tracking_number when moving
+                 a suborder to 'shipped'.
+    Prerequisite(s): 01_schema/.../15_orders.sql through 19_shipments.sql,
+                     11_inventory_transactions.sql,
+                     trg_inventory_transaction_after_insert
 */
 
 USE pckal_db;
@@ -15,8 +20,11 @@ DELIMITER $$
 
 CREATE PROCEDURE sp_update_vendor_order_status(
     IN p_vendor_order_id BIGINT,
-    IN p_new_status      ENUM('pending', 'processing', 'shipped', 'completed', 'cancelled')
+    IN p_new_status      ENUM('pending', 'processing', 'shipped', 'completed', 'cancelled'),
+    IN p_carrier_name    VARCHAR(50),
+    IN p_tracking_number VARCHAR(100)
 )
+SQL SECURITY DEFINER
 BEGIN
     DECLARE v_order_id BIGINT;
     DECLARE v_current_status VARCHAR(20);
@@ -27,6 +35,8 @@ BEGIN
     DECLARE v_completed_suborders INT DEFAULT 0;
     DECLARE v_cancelled_suborders INT DEFAULT 0;
     DECLARE v_active_suborders INT DEFAULT 0;
+    DECLARE v_shipped_carrier VARCHAR(50);
+    DECLARE v_shipped_tracking VARCHAR(100);
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -80,9 +90,54 @@ BEGIN
             SET MESSAGE_TEXT = 'Status update failed: invalid or regressive vendor suborder status transition.';
     END IF;
 
+    -- Shipped transitions must carry real carrier/tracking values; the
+    -- procedure never fabricates tracking data.
+    IF p_new_status = 'shipped' THEN
+        SET v_shipped_carrier = NULLIF(TRIM(COALESCE(p_carrier_name, '')), '');
+        SET v_shipped_tracking = NULLIF(TRIM(COALESCE(p_tracking_number, '')), '');
+
+        IF v_shipped_carrier IS NULL OR v_shipped_tracking IS NULL THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Status update failed: carrier_name and tracking_number are required when marking a vendor suborder shipped.';
+        END IF;
+    END IF;
+
     UPDATE Vendor_Orders
        SET vendor_order_status = p_new_status
      WHERE vendor_order_id = p_vendor_order_id;
+
+    -- Synchronize every shipment row for the suborder (1:N shipments are
+    -- allowed; the API exposes the latest/primary shipment for display).
+    IF p_new_status = 'shipped' THEN
+        UPDATE Shipments
+           SET shipment_status = 'shipped',
+               carrier_name = v_shipped_carrier,
+               tracking_number = v_shipped_tracking,
+               shipped_at = COALESCE(shipped_at, NOW()),
+               delivered_at = NULL
+         WHERE vendor_order_id = p_vendor_order_id;
+    ELSEIF p_new_status = 'completed' THEN
+        UPDATE Shipments
+           SET shipment_status = 'delivered',
+               delivered_at = COALESCE(delivered_at, NOW())
+         WHERE vendor_order_id = p_vendor_order_id;
+    ELSEIF p_new_status = 'cancelled' THEN
+        UPDATE Shipments
+           SET shipment_status = 'cancelled'
+         WHERE vendor_order_id = p_vendor_order_id;
+    ELSEIF p_new_status = 'processing' THEN
+        UPDATE Shipments
+           SET shipment_status = 'packed'
+         WHERE vendor_order_id = p_vendor_order_id
+           AND shipment_status = 'pending';
+    ELSEIF p_new_status = 'pending' THEN
+        UPDATE Shipments
+           SET shipment_status = 'pending',
+               shipped_at = NULL,
+               delivered_at = NULL
+         WHERE vendor_order_id = p_vendor_order_id
+           AND shipment_status IN ('packed', 'shipped');
+    END IF;
 
     -- Restore purchased quantities when a suborder is cancelled.
     IF p_new_status = 'cancelled' AND v_current_status <> 'cancelled' THEN

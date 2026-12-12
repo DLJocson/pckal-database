@@ -45,11 +45,16 @@ c:\Users\dljocson\Documents\GitHub\pckal-database
 │   │   └── execution_order.md
 │   ├── 03_queries
 │   │   ├── a_crud
+│   │   │   ├── carts_and_orders.sql
+│   │   │   ├── products_and_listings.sql
 │   │   │   └── users_and_vendors.sql
 │   │   ├── b_retrieval
+│   │   │   ├── joins_and_subqueries.sql
 │   │   │   └── product_search.sql
 │   │   └── c_reports
-│   │       └── inventory_reports.sql
+│   │       ├── inventory_reports.sql
+│   │       ├── product_and_vendor_ratings.sql
+│   │       └── sales_reports.sql
 │   ├── 04_programmability
 │   │   ├── functions
 │   │   │   ├── fn_calculate_order_total.sql
@@ -73,18 +78,35 @@ c:\Users\dljocson\Documents\GitHub\pckal-database
 │   │       ├── vw_vendor_ratings.sql
 │   │       └── vw_vendor_sales_summary.sql
 │   ├── 05_security
-│   │   └── 01_create_mysql_roles.sql
+│   │   ├── 01_create_mysql_roles.sql
+│   │   ├── 02_grant_privileges.sql
+│   │   ├── 03_create_users.template.sql
+│   │   ├── 04_revoke_privileges.sql
+│   │   └── 05_audit_privileges.sql
 │   ├── 06_performance
 │   │   ├── explain
+│   │   │   ├── low_stock_explain.sql
+│   │   │   ├── monthly_sales_explain.sql
 │   │   │   └── product_search_explain.sql
 │   │   └── indexes
-│   │       └── catalog_indexes.sql
+│   │       ├── catalog_indexes.sql
+│   │       ├── inventory_indexes.sql
+│   │       └── orders_reporting_indexes.sql
 │   ├── 07_backup_recovery
-│   │   └── backup_database.ps1
+│   │   ├── backup_and_restore.md
+│   │   ├── backup_database.ps1
+│   │   ├── restore_database.ps1
+│   │   └── verify_restore.sql
 │   └── 08_tests
 │       ├── concurrency
-│       │   └── session_a.sql
-│       └── schema_validation.sql
+│       │   ├── session_a.sql
+│       │   ├── session_b.sql
+│       │   └── verify_no_oversell.sql
+│       ├── business_rule_tests.sql
+│       ├── constraint_tests.sql
+│       ├── schema_validation.sql
+│       ├── security_tests.sql
+│       └── transaction_tests.sql
 ├── docs
 │   ├── data_dictionary.pdf
 │   ├── execution_order.md

@@ -19,6 +19,7 @@ CREATE FUNCTION fn_calculate_promotional_price(
     p_reference_date    DATE
 )
 RETURNS DECIMAL(10,2)
+SQL SECURITY DEFINER
 READS SQL DATA
 BEGIN
     DECLARE v_regular_price DECIMAL(10,2);

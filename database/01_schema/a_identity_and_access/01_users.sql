@@ -15,6 +15,7 @@ CREATE TABLE Users (
     password_hash   VARCHAR(255) NOT NULL,
     full_name       VARCHAR(100) NOT NULL,
     phone_number    VARCHAR(20) NULL,
+    default_shipping_address VARCHAR(255) NULL,
     account_status  ENUM('active', 'suspended', 'deactivated')
                     NOT NULL DEFAULT 'active',
     created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

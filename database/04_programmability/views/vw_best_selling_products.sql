@@ -18,6 +18,7 @@ SELECT
     COALESCE(SUM(CASE
         WHEN o.order_status = 'completed'
          AND o.completion_date IS NOT NULL
+         AND vo.vendor_order_status = 'completed'
          AND pay.payment_status = 'succeeded'
         THEN oi.quantity
         ELSE 0
@@ -25,12 +26,14 @@ SELECT
     COUNT(DISTINCT CASE
         WHEN o.order_status = 'completed'
          AND o.completion_date IS NOT NULL
+         AND vo.vendor_order_status = 'completed'
          AND pay.payment_status = 'succeeded'
         THEN o.order_id
     END) AS completed_orders_count,
     ROUND(COALESCE(SUM(CASE
         WHEN o.order_status = 'completed'
          AND o.completion_date IS NOT NULL
+         AND vo.vendor_order_status = 'completed'
          AND pay.payment_status = 'succeeded'
         THEN (oi.unit_price_before_discount - oi.discount_applied_per_unit) * oi.quantity
         ELSE 0.00

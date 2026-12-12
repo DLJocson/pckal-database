@@ -21,6 +21,7 @@ CREATE PROCEDURE sp_adjust_inventory(
     IN p_quantity_change   INT,
     IN p_reason            VARCHAR(255)
 )
+SQL SECURITY DEFINER
 BEGIN
     DECLARE v_listing_exists INT DEFAULT 0;
 

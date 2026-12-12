@@ -14,6 +14,7 @@ CREATE TABLE Products (
     product_name  VARCHAR(150) NOT NULL,
     brand         VARCHAR(50) NOT NULL,
     model_number  VARCHAR(50) NULL,
+    variant       VARCHAR(100) NULL,
     description   TEXT NULL,
     created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (product_id),

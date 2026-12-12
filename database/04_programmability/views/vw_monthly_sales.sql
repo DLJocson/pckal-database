@@ -31,6 +31,7 @@ JOIN Vendor_Orders vo ON vo.order_id = o.order_id
 JOIN Order_Items oi ON oi.vendor_order_id = vo.vendor_order_id
 WHERE o.order_status = 'completed'
   AND o.completion_date IS NOT NULL
+  AND vo.vendor_order_status = 'completed'
   AND pay.payment_status = 'succeeded'
 GROUP BY
     YEAR(o.completion_date),
