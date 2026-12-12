@@ -1,6 +1,112 @@
 /*
     File: frontend/src/theme/global.css
-    Target Object(s): Base element styles, resets, typography defaults layered on tokens.css
-    Description: Global stylesheet for element defaults (box-sizing, body background/color from tokens, font families, link/button resets) imported once by main.tsx.
-    Prerequisites: frontend/src/theme/tokens.css custom properties
+    Target Object(s): Global base styles, Tailwind import, shared component classes
+    Description: Imports Tailwind v4, the PCKAL token set, and base element styles ported from the prototype (fonts, scrollbars, dashboard tables, cards, modals, toasts, animations). All pages consume these via utility classes and the shared classes below.
+    Prerequisites: frontend/src/theme/tokens.css; frontend/index.html font links
 */
+
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html { min-width: 320px; background: var(--pckal-canvas); }
+
+body {
+  margin: 0;
+  background-color: var(--pckal-canvas);
+  background-image:
+    radial-gradient(ellipse 900px 480px at 12% -8%, rgba(153, 41, 234, 0.10), transparent 60%),
+    radial-gradient(ellipse 760px 420px at 100% 0%, rgba(255, 95, 207, 0.055), transparent 55%);
+  background-attachment: fixed;
+  color: var(--pckal-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html.dark body {
+  background-image:
+    radial-gradient(ellipse 900px 480px at 12% -8%, rgba(153, 41, 234, 0.16), transparent 60%),
+    radial-gradient(ellipse 760px 420px at 100% 0%, rgba(255, 95, 207, 0.08), transparent 55%);
+}
+
+.font-mono, code, pre { font-family: var(--font-mono) !important; }
+.font-display, h1, h2, h3 { font-family: var(--font-display); }
+
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: var(--pckal-scroll-track); }
+::-webkit-scrollbar-thumb {
+  background: var(--pckal-scroll-thumb);
+  border-radius: 8px;
+  border: 2px solid var(--pckal-scroll-track);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--pckal-magenta); background-clip: padding-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--pckal-scroll-thumb) var(--pckal-scroll-track); }
+
+button, input, select, textarea { font: inherit; }
+
+table thead th { position: sticky; top: 0; z-index: 2; background: var(--pckal-surface-2); color: var(--pckal-text-muted); }
+table td, table th { vertical-align: middle; }
+
+.dashboard-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; color: var(--pckal-text-primary); }
+.dashboard-table th {
+  color: var(--pckal-text-muted);
+  font-size: .6875rem;
+  font-weight: 600;
+  letter-spacing: .015em;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--pckal-border-2);
+}
+.dashboard-table td { padding-top: .55rem !important; padding-bottom: .55rem !important; }
+.dashboard-table th:last-child, .dashboard-table td:last-child { text-align: right; white-space: nowrap; }
+.dashboard-table tbody tr { transition: background-color 150ms ease; }
+.dashboard-table tbody tr:hover { background-color: var(--pckal-hover); }
+.dashboard-table tbody tr td { border-top: 1px solid var(--pckal-border-1); }
+.dashboard-table tbody tr:first-child td { border-top: 0; }
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #9929EA;
+  outline-offset: 2px;
+}
+
+.pckal-pcb-grid {
+  background-color: var(--pckal-grid-bg);
+  background-image:
+    linear-gradient(var(--pckal-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--pckal-grid-line) 1px, transparent 1px);
+  background-size: 14px 14px;
+  background-position: center;
+}
+
+.pckal-card-hover { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, border-color 200ms ease; }
+.pckal-card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 28px -8px var(--pckal-card-shadow); }
+button { transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+button:active:not(:disabled) { transform: scale(0.98); }
+input, select, textarea { transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease; color-scheme: inherit; }
+select option { background: var(--pckal-surface-1); color: var(--pckal-text-primary); }
+
+@keyframes pckalFadeRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.pckal-view-enter { animation: pckalFadeRise 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes pckalBackdropFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pckalDialogScale { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+.pckal-modal-backdrop { animation: pckalBackdropFade 180ms ease both; }
+.pckal-modal-dialog { animation: pckalDialogScale 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes pckalToastUp { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.pckal-toast-enter { animation: pckalToastUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both; left: 50%; }
+.pckal-emblem-glow { box-shadow: 0 0 16px -2px rgba(153, 41, 234, 0.65); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pckal-view-enter, .pckal-modal-backdrop, .pckal-modal-dialog, .pckal-toast-enter { animation: none !important; }
+  .pckal-toast-enter { transform: translate(-50%, 0) !important; }
+  .pckal-card-hover, .pckal-card-hover:hover, button, input, select, textarea { transition: none !important; transform: none !important; }
+}

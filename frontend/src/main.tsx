@@ -4,3 +4,21 @@
     Description: Application entry point. Creates the React root, wraps the app in the router and any global providers, and imports the global stylesheet.
     Prerequisites: frontend/index.html, frontend/src/App.tsx, frontend/src/theme/tokens.css
 */
+
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App';
+import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import './theme/tokens.css';
+import './theme/global.css';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <ThemeProvider>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </ThemeProvider>
+  </StrictMode>,
+);

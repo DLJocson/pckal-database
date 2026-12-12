@@ -1,6 +1,130 @@
 /*
     File: frontend/src/theme/tokens.css
-    Target Object(s): Design tokens ported from PCKAL_Prototype_Final.html (colors, typography, spacing, radii)
-    Description: Global CSS custom properties and base styles. Dark #000000 / light #F8F7FC surfaces, #9929EA / #FF5FCF / #FAEB92 accents, Space Grotesk / Inter / JetBrains Mono type scale.
-    Prerequisites: frontend/index.html font links; prototype CSS as visual reference only
+    Target Object(s): PCKAL design tokens — light/dark CSS custom properties
+    Description: Complete color, surface, accent, and semantic token set ported from PCKAL_Prototype_Final.html. Light theme on :root, dark theme on html.dark. Consumed by global.css and Tailwind arbitrary-value utilities.
+    Prerequisites: frontend/index.html theme bootstrap script; ThemeContext.tsx toggles html.dark
 */
+
+:root {
+  color-scheme: light;
+  --pckal-canvas: #F8F7FC;
+  --pckal-surface-1: #FFFFFF;
+  --pckal-surface-2: #F1EFF8;
+  --pckal-hover: #EAE6F5;
+  --pckal-hover-strong: #E2DDF0;
+  --pckal-header-bg: rgba(255, 255, 255, 0.94);
+  --pckal-border-1: #E2DDF0;
+  --pckal-border-2: #CFC7E6;
+  --pckal-text-primary: #110E1B;
+  --pckal-text-secondary: #3E3754;
+  --pckal-text-muted: #686082;
+  --pckal-placeholder: #686082;
+  --pckal-purple: #9929EA;
+  --pckal-accent-text: #7E22CE;
+  --pckal-accent-soft-text: #6B21A8;
+  --pckal-purple-soft-bg: #F3E8FF;
+  --pckal-purple-glass: rgba(126, 34, 206, 0.18);
+  --pckal-accent-border: rgba(126, 34, 206, 0.34);
+  --pckal-magenta: #A21CAF;
+  --pckal-magenta-text: #A21CAF;
+  --pckal-gold-text: #B45309;
+  --pckal-danger-text: #BE123C;
+  --pckal-danger-soft-text: #9F1239;
+  --pckal-emerald-text: #166534;
+  --pckal-emerald-ring: rgba(22, 101, 52, 0.28);
+  --pckal-emerald-bg: #ECFDF5;
+  --pckal-emerald-hover: #D1FAE5;
+  --pckal-emerald-border: #A7F3D0;
+  --pckal-amber-text: #92400E;
+  --pckal-amber-bg: #FFFBEB;
+  --pckal-amber-ring: rgba(146, 64, 14, 0.28);
+  --pckal-rose-text: #9F1239;
+  --pckal-rose-soft-text: #9F1239;
+  --pckal-rose-bg: #FFF1F2;
+  --pckal-rose-ring: rgba(159, 18, 57, 0.28);
+  --pckal-rose-border: #FECDD3;
+  --pckal-rose-solid: #BE123C;
+  --pckal-rose-button-text: #FFFFFF;
+  --pckal-rose-hover: #9F1239;
+  --pckal-blue-text: #1E40AF;
+  --pckal-blue-bg: #EFF6FF;
+  --pckal-teal-text: #115E59;
+  --pckal-teal-bg: #F0FDFA;
+  --pckal-slate-bg: #F1EFF8;
+  --pckal-slate-text: #3E3754;
+  --pckal-slate-ring: #E2DDF0;
+  --pckal-gold-ring: rgba(180, 83, 9, 0.28);
+  --pckal-gold-border: #FDE68A;
+  --pckal-scroll-track: #F1EFF8;
+  --pckal-scroll-thumb: #7E22CE;
+  --pckal-grid-bg: #FBFAFE;
+  --pckal-grid-line: rgba(126, 34, 206, 0.12);
+  --pckal-card-shadow: rgba(126, 34, 206, 0.16);
+  --pckal-overlay: rgba(10, 7, 18, 0.58);
+  --pckal-terminal-bg: #050508;
+  --pckal-terminal-surface: #0B0A10;
+  --pckal-terminal-text: #D9D4E8;
+  --pckal-terminal-muted: #B3ADC9;
+  --pckal-terminal-green: #6EE7B7;
+  --pckal-terminal-emerald: #34D399;
+  --pckal-terminal-cyan: #7DD3FC;
+  --pckal-terminal-purple: #C77DFF;
+  --pckal-terminal-gold: #FAEB92;
+}
+
+html.dark {
+  color-scheme: dark;
+  --pckal-canvas: #000000;
+  --pckal-surface-1: #0B0A10;
+  --pckal-surface-2: #13111C;
+  --pckal-hover: #17141F;
+  --pckal-hover-strong: #2A233D;
+  --pckal-header-bg: rgba(0, 0, 0, 0.90);
+  --pckal-border-1: #1E1A2E;
+  --pckal-border-2: #2A233D;
+  --pckal-text-primary: #F8FAFC;
+  --pckal-text-secondary: #D9D4E8;
+  --pckal-text-muted: #B3ADC9;
+  --pckal-placeholder: #8A83A3;
+  --pckal-accent-text: #C77DFF;
+  --pckal-accent-soft-text: #E8D4FF;
+  --pckal-purple-soft-bg: rgba(153, 41, 234, 0.12);
+  --pckal-purple-glass: rgba(122, 31, 194, 0.60);
+  --pckal-accent-border: rgba(153, 41, 234, 0.35);
+  --pckal-magenta: #FF5FCF;
+  --pckal-magenta-text: #FF5FCF;
+  --pckal-gold-text: #FAEB92;
+  --pckal-danger-text: #FB7185;
+  --pckal-danger-soft-text: #FDA4AF;
+  --pckal-emerald-text: #34D399;
+  --pckal-emerald-ring: rgba(52, 211, 153, 0.30);
+  --pckal-emerald-bg: #052E22;
+  --pckal-emerald-hover: rgba(52, 211, 153, 0.25);
+  --pckal-emerald-border: #0F5E45;
+  --pckal-amber-text: #FAEB92;
+  --pckal-amber-bg: #2B2408;
+  --pckal-amber-ring: rgba(250, 235, 146, 0.30);
+  --pckal-rose-text: #FB7185;
+  --pckal-rose-soft-text: #FDA4AF;
+  --pckal-rose-bg: #2E0B22;
+  --pckal-rose-ring: rgba(251, 113, 133, 0.30);
+  --pckal-rose-border: #5C1030;
+  --pckal-rose-solid: #FB7185;
+  --pckal-rose-button-text: #110E1B;
+  --pckal-rose-hover: #3A1029;
+  --pckal-blue-text: #60A5FA;
+  --pckal-blue-bg: #0B1F3A;
+  --pckal-teal-text: #2DD4BF;
+  --pckal-teal-bg: #042F2E;
+  --pckal-slate-bg: #13111C;
+  --pckal-slate-text: #B3ADC9;
+  --pckal-slate-ring: #1E1A2E;
+  --pckal-gold-ring: rgba(250, 235, 146, 0.30);
+  --pckal-gold-border: rgba(250, 235, 146, 0.25);
+  --pckal-scroll-track: #0B0A10;
+  --pckal-scroll-thumb: #9929EA;
+  --pckal-grid-bg: #08070D;
+  --pckal-grid-line: rgba(153, 41, 234, 0.15);
+  --pckal-card-shadow: rgba(153, 41, 234, 0.35);
+  --pckal-overlay: rgba(0, 0, 0, 0.72);
+}
