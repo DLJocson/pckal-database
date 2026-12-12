@@ -8,7 +8,7 @@
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
 import { appPool } from '../config/database.config';
 import { HttpError } from '../middleware/authentication.middleware';
-import { hashPassword, verifyPassword } from './auth.service';
+import { hashPassword, me, verifyPassword } from './auth.service';
 import type { AuthMeResponse } from '../types/auth.types';
 
 type UpdateProfileRequest = {
@@ -35,7 +35,6 @@ interface UserRow extends RowDataPacket {
 }
 
 export async function getProfile(userId: number): Promise<AuthMeResponse> {
-  const { me } = await import('./auth.service');
   return me(userId);
 }
 
@@ -74,6 +73,5 @@ export async function updateProfile(userId: number, input: UpdateProfileRequest)
     );
   }
 
-  const { me } = await import('./auth.service');
   return me(userId);
 }
