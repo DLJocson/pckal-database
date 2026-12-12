@@ -37,7 +37,7 @@ const EMPTY_FORM: ListingForm = {
 
 export function VendorListingsPage() {
   const listings = useApi(() => vendorApi.listListings(), []);
-  const products = useApi(() => catalogApi.products({ limit: 200 }), []);
+  const products = useApi(() => catalogApi.products({ limit: 100 }), []);
   const [editing, setEditing] = useState<VendorListingDto | null>(null);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<VendorListingDto | null>(null);

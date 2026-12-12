@@ -6,7 +6,7 @@
 */
 
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { Cpu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../api/api-client';
@@ -21,8 +21,7 @@ export function LoginPage() {
 
   if (isAuthenticated && user) {
     const home = user.activeRole === 'administrator' ? '/admin' : user.activeRole === 'vendor' ? '/vendor' : '/catalog';
-    navigate(home, { replace: true });
-    return null;
+    return <Navigate to={home} replace />;
   }
 
   const handleSubmit = async (ev: FormEvent) => {

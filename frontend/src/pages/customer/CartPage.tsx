@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
 import { cartApi } from '../../api/api-endpoints';
+import { notifyCartChanged } from '../../api/api-client';
 import { useApi } from '../../hooks/useApi';
 import { formatPHP } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
@@ -24,6 +25,7 @@ function CartLine({ item, refresh }: { item: CartItemDto; refresh: () => void })
     setBusy(true);
     try {
       await cartApi.updateItem(item.cartItemId, qty);
+      notifyCartChanged();
       refresh();
     } catch (err) {
       toastError(err, 'Could not update quantity.');
@@ -36,6 +38,7 @@ function CartLine({ item, refresh }: { item: CartItemDto; refresh: () => void })
     setBusy(true);
     try {
       await cartApi.removeItem(item.cartItemId);
+      notifyCartChanged();
       refresh();
       showToast('success', 'Item removed from cart.');
     } catch (err) {

@@ -13,7 +13,7 @@ import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
 import { formatPHP, paymentMethodLabel } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
-import { ApiError } from '../../api/api-client';
+import { ApiError, notifyCartChanged } from '../../api/api-client';
 import type { CheckoutRequest, OrderSummaryDto, PaymentMethod } from '../../types/api.types';
 
 const PAYMENT_OPTIONS: { value: PaymentMethod; hint: string }[] = [
@@ -46,6 +46,7 @@ export function CheckoutPage() {
         transactionReference: reference.trim() || null,
       };
       const summary = await checkoutApi.checkout(body);
+      notifyCartChanged();
       setResult(summary);
       cart.refetch();
     } catch (err) {

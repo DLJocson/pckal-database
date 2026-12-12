@@ -11,6 +11,7 @@ import { RatingStars } from './RatingStars';
 import type { OfferDto } from '../../types/api.types';
 import { formatPHP } from '../../api/dto-mappers';
 import { cartApi } from '../../api/api-endpoints';
+import { notifyCartChanged } from '../../api/api-client';
 import { showToast, toastError } from '../ui/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -39,6 +40,7 @@ export function OfferCard({
     setAdding(true);
     try {
       await cartApi.addItem(offer.vendorProductId, 1);
+      notifyCartChanged();
       showToast('success', `Added ${offer.vendorSku} to cart.`);
       onAdded?.();
     } catch (err) {

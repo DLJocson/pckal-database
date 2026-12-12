@@ -5,14 +5,18 @@
     Prerequisites: frontend/src/api/api-endpoints.ts vendorApi, formatPHP helpers, theme/tokens.css
 */
 
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, Package, Store, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, MapPin, Package, Pencil, Phone, Store, Truck } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
 import { formatPHP, titleCase } from '../../api/dto-mappers';
+import { Modal } from '../../components/ui/Modal';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { showToast } from '../../components/ui/Toast';
+import { ApiError } from '../../api/api-client';
 
 function KpiCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -24,12 +28,57 @@ function KpiCard({ label, value, hint }: { label: string; value: string; hint?: 
   );
 }
 
+interface ProfileForm {
+  storeName: string;
+  description: string;
+  address: string;
+  phone: string;
+}
+
 export function VendorDashboardPage() {
   const { user } = useAuth();
   const profile = useApi(() => vendorApi.getMe(), []);
   const sales = useApi(() => vendorApi.salesSummary(), []);
   const orders = useApi(() => vendorApi.orders(), []);
   const inventory = useApi(() => vendorApi.inventory(), []);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState<ProfileForm>({ storeName: '', description: '', address: '', phone: '' });
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const openProfileEdit = () => {
+    const p = profile.data;
+    if (!p) return;
+    setProfileForm({
+      storeName: p.storeName,
+      description: p.description ?? '',
+      address: p.address ?? '',
+      phone: p.phone ?? '',
+    });
+    setProfileError(null);
+    setEditingProfile(true);
+  };
+
+  const handleProfileSubmit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    setProfileError(null);
+    setProfileBusy(true);
+    try {
+      await vendorApi.updateMe({
+        storeName: profileForm.storeName.trim(),
+        description: profileForm.description.trim() || null,
+        address: profileForm.address.trim() || null,
+        phone: profileForm.phone.trim() || null,
+      });
+      showToast('success', 'Store profile updated.');
+      setEditingProfile(false);
+      profile.refetch();
+    } catch (err) {
+      setProfileError(err instanceof ApiError ? err.message : 'Could not update profile.');
+    } finally {
+      setProfileBusy(false);
+    }
+  };
 
   const s = sales.data;
   const pendingOrders = (orders.data ?? []).filter((o) => ['pending', 'processing'].includes(o.status));
@@ -58,6 +107,30 @@ export function VendorDashboardPage() {
           <Store className="w-3.5 h-3.5" /> View public storefront
         </Link>
       </div>
+
+      {profile.data && (
+        <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4 mb-6">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-1">Store profile</div>
+              <div className="text-sm font-medium text-[var(--pckal-text-primary)]">{profile.data.storeName}</div>
+              {profile.data.description && (
+                <p className="text-xs text-[var(--pckal-text-muted)] mt-1 max-w-2xl line-clamp-2">{profile.data.description}</p>
+              )}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px] text-[var(--pckal-text-muted)]">
+                {profile.data.address && <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3" /> {profile.data.address}</span>}
+                {profile.data.phone && <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" /> {profile.data.phone}</span>}
+              </div>
+            </div>
+            <button
+              onClick={openProfileEdit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium ring-1 ring-[var(--pckal-border-2)] text-[var(--pckal-text-secondary)] hover:bg-[var(--pckal-hover)] flex-none"
+            >
+              <Pencil className="w-3.5 h-3.5" /> Edit profile
+            </button>
+          </div>
+        </div>
+      )}
 
       {sales.loading ? (
         <SkeletonRows rows={3} cols={4} />
@@ -165,6 +238,64 @@ export function VendorDashboardPage() {
           </Link>
         ))}
       </div>
+
+      <Modal
+        open={editingProfile}
+        onClose={() => setEditingProfile(false)}
+        title="Edit store profile"
+        dirty={profileForm.storeName.length > 0}
+        width="max-w-lg"
+        footer={
+          <>
+            <button type="button" onClick={() => setEditingProfile(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
+            <button type="submit" form="vendor-profile-form" disabled={profileBusy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
+              {profileBusy ? 'Saving…' : 'Save profile'}
+            </button>
+          </>
+        }
+      >
+        <form id="vendor-profile-form" onSubmit={handleProfileSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Store name *</label>
+            <input
+              required
+              value={profileForm.storeName}
+              onChange={(e) => setProfileForm({ ...profileForm, storeName: e.target.value })}
+              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Description</label>
+            <textarea
+              rows={3}
+              value={profileForm.description}
+              onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
+              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Phone</label>
+              <input
+                value={profileForm.phone}
+                onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Address</label>
+              <input
+                value={profileForm.address}
+                onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
+              />
+            </div>
+          </div>
+          {profileError && (
+            <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{profileError}</div>
+          )}
+        </form>
+      </Modal>
     </div>
   );
 }

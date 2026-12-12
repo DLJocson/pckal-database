@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/context/AuthContext.tsx, ThemeContext.tsx, theme/tokens.css
 */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Boxes,
@@ -27,6 +27,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { cartApi } from '../../api/api-endpoints';
+import { CART_CHANGED_EVENT } from '../../api/api-client';
 import { useApi } from '../../hooks/useApi';
 
 const CUSTOMER_NAV = [
@@ -62,6 +63,14 @@ export function AppNavbar() {
     [isCustomer, isAuthenticated, user?.id],
   );
   const cartCount = cart.data?.itemCount ?? 0;
+
+  // Refetch the badge whenever any page mutates the cart.
+  const { refetch: refetchCart } = cart;
+  useEffect(() => {
+    const handler = () => refetchCart();
+    window.addEventListener(CART_CHANGED_EVENT, handler);
+    return () => window.removeEventListener(CART_CHANGED_EVENT, handler);
+  }, [refetchCart]);
 
   const initials = (user?.fullName ?? user?.username ?? '?')
     .split(' ')

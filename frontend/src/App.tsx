@@ -75,7 +75,7 @@ function RootRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-[var(--pckal-bg)] text-[var(--pckal-text-primary)]">
+      <div className="min-h-screen bg-[var(--pckal-canvas)] text-[var(--pckal-text-primary)]">
         <AppNavbar />
         <WorkspaceSwitcherBanner />
         <main>

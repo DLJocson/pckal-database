@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
+import { ApiError } from '../../api/api-client';
 
 export interface ToastMessage {
   type: 'success' | 'error';
@@ -32,9 +33,30 @@ export function showToast(type: 'success' | 'error', message: string) {
 }
 
 export function toastError(err: unknown, fallback = 'Something went wrong.') {
+  if (err instanceof ApiError) {
+    const issues = extractIssues(err.details);
+    showToast('error', issues.length ? `${err.message} ${issues.join(' ')}` : err.message || fallback);
+    return;
+  }
   const message =
     err && typeof err === 'object' && 'message' in err ? String((err as Error).message) : fallback;
   showToast('error', message || fallback);
+}
+
+/** Pull "path: message" strings out of the backend's validation `details.issues` payload. */
+function extractIssues(details: unknown): string[] {
+  if (!details || typeof details !== 'object') return [];
+  const issues = (details as { issues?: unknown }).issues;
+  if (!Array.isArray(issues)) return [];
+  return issues
+    .map((i) => {
+      if (!i || typeof i !== 'object') return null;
+      const { path, message } = i as { path?: unknown; message?: unknown };
+      if (typeof message !== 'string') return null;
+      return typeof path === 'string' && path ? `${path}: ${message}` : message;
+    })
+    .filter((s): s is string => Boolean(s))
+    .slice(0, 3);
 }
 
 export function ToastViewport() {

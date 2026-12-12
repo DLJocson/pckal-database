@@ -6,7 +6,7 @@
 */
 
 const STEPS = ['pending', 'processing', 'shipped', 'completed'] as const;
-const RANK: Record<string, number> = { pending: 0, processing: 1, shipped: 2, completed: 3 };
+const RANK: Record<string, number> = { pending: 0, processing: 1, shipped: 2, partially_shipped: 2, completed: 3 };
 
 export function OrderStatusStepper({
   status,

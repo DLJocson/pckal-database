@@ -41,6 +41,17 @@ export function setToken(token: string | null): void {
   }
 }
 
+/**
+ * Cart mutation notification. Pages dispatch this after any cart write
+ * (add/update/remove/checkout) so the navbar badge and other cart
+ * consumers can refetch without a shared cart store.
+ */
+export const CART_CHANGED_EVENT = 'pckal:cart-changed';
+
+export function notifyCartChanged(): void {
+  window.dispatchEvent(new Event(CART_CHANGED_EVENT));
+}
+
 type QueryValue = string | number | boolean | null | undefined;
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
