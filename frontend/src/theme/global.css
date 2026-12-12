@@ -1,0 +1,6 @@
+/*
+    File: frontend/src/theme/global.css
+    Target Object(s): Base element styles, resets, typography defaults layered on tokens.css
+    Description: Global stylesheet for element defaults (box-sizing, body background/color from tokens, font families, link/button resets) imported once by main.tsx.
+    Prerequisites: frontend/src/theme/tokens.css custom properties
+*/

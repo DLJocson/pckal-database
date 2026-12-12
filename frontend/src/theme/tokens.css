@@ -1,0 +1,6 @@
+/*
+    File: frontend/src/theme/tokens.css
+    Target Object(s): Design tokens ported from PCKAL_Prototype_Final.html (colors, typography, spacing, radii)
+    Description: Global CSS custom properties and base styles. Dark #000000 / light #F8F7FC surfaces, #9929EA / #FF5FCF / #FAEB92 accents, Space Grotesk / Inter / JetBrains Mono type scale.
+    Prerequisites: frontend/index.html font links; prototype CSS as visual reference only
+*/
