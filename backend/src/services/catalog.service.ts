@@ -93,6 +93,7 @@ export async function searchProducts(query: ProductQuery): Promise<{ items: Prod
     query.type ?? null, query.type, query.type, query.type,
     query.brand ?? null, query.brand ?? null,
     query.minPrice ?? null, query.minPrice ?? query.maxPrice ?? 0, query.maxPrice ?? 999999999,
+    query.inStock ?? null, query.inStock ?? 'true', query.inStock ?? 'false',
     query.limit, query.offset,
   ]);
   const ids = rows.map((r) => r.product_id);

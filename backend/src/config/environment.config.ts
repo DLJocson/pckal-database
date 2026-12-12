@@ -26,6 +26,7 @@ const envSchema = z.object({
   DB_ADMIN_PASSWORD: z.string().default(''),
   JWT_SECRET: z.string().min(16),
   JWT_EXPIRES_IN: z.string().min(1).default('8h'),
+  CORS_ORIGIN: z.string().optional(), // comma-separated allowlist; unset = reflect any origin
 });
 
 const parsed = envSchema.safeParse(process.env);

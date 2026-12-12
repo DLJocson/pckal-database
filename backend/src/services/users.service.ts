@@ -57,23 +57,22 @@ export async function updateProfile(userId: number, input: UpdateProfileRequest)
     newHash = await hashPassword(input.newPassword);
   }
 
-  await appPool.query<ResultSetHeader>(
-    `UPDATE Users
-        SET email = COALESCE(?, email),
-            full_name = COALESCE(?, full_name),
-            phone_number = ?,
-            default_shipping_address = ?,
-            password_hash = COALESCE(?, password_hash)
-      WHERE user_id = ?`,
-    [
-      input.email ?? null,
-      input.fullName ?? null,
-      input.phone ?? null,
-      input.address ?? null,
-      newHash,
-      userId,
-    ],
-  );
+  // PATCH semantics: only touch fields explicitly present in the payload
+  // (null clears a nullable field; absent keys leave the column unchanged).
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (input.email !== undefined) { sets.push('email = ?'); params.push(input.email); }
+  if (input.fullName !== undefined) { sets.push('full_name = ?'); params.push(input.fullName); }
+  if (input.phone !== undefined) { sets.push('phone_number = ?'); params.push(input.phone); }
+  if (input.address !== undefined) { sets.push('default_shipping_address = ?'); params.push(input.address); }
+  if (newHash) { sets.push('password_hash = ?'); params.push(newHash); }
+  if (sets.length > 0) {
+    params.push(userId);
+    await appPool.query(
+      `UPDATE Users SET ${sets.join(', ')} WHERE user_id = ?`,
+      params,
+    );
+  }
 
   const { me } = await import('./auth.service');
   return me(userId);

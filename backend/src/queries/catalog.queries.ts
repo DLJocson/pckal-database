@@ -49,6 +49,19 @@ export const catalogQueries = {
               AND vlp.vendor_status = 'active'
               AND vlp.quantity_on_hand > 0
               AND vlp.effective_price BETWEEN ? AND ?))
+      AND (? IS NULL
+        OR (? = 'true' AND EXISTS (
+              SELECT 1 FROM vw_vendor_listing_pricing vlp2
+              WHERE vlp2.product_id = p.product_id
+                AND vlp2.listing_status = 'active'
+                AND vlp2.vendor_status = 'active'
+                AND vlp2.quantity_on_hand > 0))
+        OR (? = 'false' AND NOT EXISTS (
+              SELECT 1 FROM vw_vendor_listing_pricing vlp3
+              WHERE vlp3.product_id = p.product_id
+                AND vlp3.listing_status = 'active'
+                AND vlp3.vendor_status = 'active'
+                AND vlp3.quantity_on_hand > 0)))
     ORDER BY p.product_name
     LIMIT ? OFFSET ?`,
 

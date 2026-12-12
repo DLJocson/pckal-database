@@ -10,8 +10,10 @@ import { readonlyPool } from '../config/database.config';
 import { ordersQueries } from '../queries/orders.queries';
 import {
   mapOrderItem,
+  mapReview,
   mapVendorOrder,
   type OrderItemRow,
+  type ReviewRow,
   type VendorOrderRow,
 } from '../mappers/database-dto.mapper';
 import type { OrderDto, OverallStatus } from '../types/dto.types';
@@ -87,11 +89,29 @@ export async function getOrder(userId: number, orderId: number): Promise<OrderDt
   const itemsByVo = new Map<number, ReturnType<typeof mapOrderItem>[]>();
   for (const item of items) {
     const voId = Number((item as OrderItemRow & { vendor_order_id: number }).vendor_order_id);
+    const mapped = mapOrderItem(item);
+    // Enrich the embedded review with product/vendor/reviewer context.
+    if (item.review_id != null) {
+      mapped.review = mapReview({
+        review_id: Number(item.review_id),
+        order_item_id: item.order_item_id,
+        product_rating: Number(item.product_rating),
+        seller_rating: item.seller_rating == null ? null : Number(item.seller_rating),
+        review_text: item.review_text ?? null,
+        reviewed_at: item.reviewed_at ?? '',
+        product_id: Number((item as { product_id?: number }).product_id ?? 0),
+        product_name: item.product_name,
+        vendor_id: Number((item as { vendor_id?: number }).vendor_id ?? 0),
+        vendor_name: (item as { vendor_name?: string }).vendor_name,
+        user_name: (item as { user_name?: string }).user_name,
+      } as ReviewRow);
+    }
     const list = itemsByVo.get(voId) ?? [];
-    list.push(mapOrderItem(item));
+    list.push(mapped);
     itemsByVo.set(voId, list);
   }
 
+  const paymentOk = order.payment_status === 'succeeded';
   const vendorOrders = voRows.map((vo) => {
     const ship = shipmentByVo.get(Number(vo.vendor_order_id));
     const row: VendorOrderRow = {
@@ -103,7 +123,12 @@ export async function getOrder(userId: number, orderId: number): Promise<OrderDt
       shipped_at: ship?.shipped_at ?? null,
       delivered_at: ship?.delivered_at ?? null,
     };
-    return mapVendorOrder(row, itemsByVo.get(Number(vo.vendor_order_id)) ?? []);
+    const dto = mapVendorOrder(row, itemsByVo.get(Number(vo.vendor_order_id)) ?? []);
+    const suborderCompleted = vo.vendor_order_status === 'completed';
+    for (const item of dto.items) {
+      item.reviewable = item.review == null && suborderCompleted && paymentOk;
+    }
+    return dto;
   });
 
   const grandTotal = vendorOrders.reduce(

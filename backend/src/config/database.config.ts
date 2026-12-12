@@ -20,6 +20,11 @@ function makePool(user: string, password: string): mysql.Pool {
     queueLimit: 0,
     namedPlaceholders: false,
     allowPublicKeyRetrieval: true,
+    // Return DECIMAL/BIGINT as JS numbers so mappers and JSON responses never
+    // leak numeric strings that break frontend arithmetic.
+    decimalNumbers: true,
+    supportBigNumbers: true,
+    bigNumberStrings: false,
   });
 }
 

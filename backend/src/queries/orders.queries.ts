@@ -49,9 +49,15 @@ export const ordersQueries = {
   itemsForVendorOrders: `
     SELECT oi.order_item_id, oi.vendor_order_id, oi.vendor_product_id, oi.quantity,
            oi.unit_price_before_discount, oi.discount_applied_per_unit,
-           p.product_name, vp.seller_sku,
+           p.product_id, p.product_name, vp.seller_sku,
+           vo.vendor_id, v.store_name AS vendor_name,
+           u.full_name AS user_name,
            r.review_id, r.product_rating, r.seller_rating, r.review_text, r.reviewed_at
     FROM Order_Items oi
+    JOIN Vendor_Orders vo ON vo.vendor_order_id = oi.vendor_order_id
+    JOIN Vendors v ON v.vendor_id = vo.vendor_id
+    JOIN Orders o ON o.order_id = vo.order_id
+    JOIN Users u ON u.user_id = o.user_id
     JOIN Vendor_Products vp ON vp.vendor_product_id = oi.vendor_product_id
     JOIN Products p ON p.product_id = vp.product_id
     LEFT JOIN Reviews r ON r.order_item_id = oi.order_item_id

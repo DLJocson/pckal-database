@@ -72,6 +72,35 @@ describe('GET /api/products', () => {
     const res = await (await api()).get(`/api/products?minPrice=${min}&maxPrice=${min}&limit=50`);
     expect(res.status).toBe(200);
   });
+
+  it('serializes DECIMAL prices/ratings as JSON numbers, not strings', async () => {
+    const res = await (await api()).get('/api/products?limit=50');
+    expect(res.status).toBe(200);
+    const withOffer = res.body.items.find(
+      (p: { offers: unknown[] }) => p.offers.length > 0,
+    );
+    expect(withOffer).toBeTruthy();
+    const offer = withOffer.offers[0];
+    expect(typeof offer.effectivePrice).toBe('number');
+    expect(typeof offer.regularPrice).toBe('number');
+    if (withOffer.rating.average !== null) {
+      expect(typeof withOffer.rating.average).toBe('number');
+    }
+  });
+
+  it('filters by inStock=true and inStock=false with disjoint results', async () => {
+    const inStock = await (await api()).get('/api/products?inStock=true&limit=100');
+    expect(inStock.status).toBe(200);
+    expect(inStock.body.items.length).toBeGreaterThan(0);
+
+    const outOfStock = await (await api()).get('/api/products?inStock=false&limit=100');
+    expect(outOfStock.status).toBe(200);
+
+    const inIds = new Set(inStock.body.items.map((p: { id: number }) => p.id));
+    for (const p of outOfStock.body.items) {
+      expect(inIds.has(p.id)).toBe(false);
+    }
+  });
 });
 
 describe('GET /api/products/compare', () => {

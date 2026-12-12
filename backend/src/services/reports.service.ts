@@ -5,7 +5,7 @@
     Prerequisites: backend/src/queries/reports.queries.ts, adminPool
 */
 
-import type { RowDataPacket } from 'mysql2';
+import type { FieldPacket, RowDataPacket } from 'mysql2';
 import { adminPool } from '../config/database.config';
 import { reportQueries } from '../queries/reports.queries';
 import type { ReportName, ReportResult } from '../types/dto.types';
@@ -26,8 +26,12 @@ export async function runReport(reportName: string): Promise<ReportResult> {
   if (!sql || !REPORT_NAMES.has(reportName)) {
     throw new HttpError(404, 'NOT_FOUND', `Unknown report '${reportName}'.`);
   }
-  const [rows] = await adminPool.query<RowDataPacket[]>(sql);
-  const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+  // Use result-set metadata so column names survive even when a report has 0 rows.
+  const [rows, fields] = await adminPool.query<RowDataPacket[]>(sql);
+  const columns =
+    rows.length > 0
+      ? Object.keys(rows[0])
+      : (fields as FieldPacket[]).map((f) => f.name);
   return {
     report: reportName as ReportName,
     columns,

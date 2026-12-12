@@ -1,7 +1,7 @@
 /*
     File: backend/tests/auth.integration.test.ts
     Target Object(s): POST /api/auth/login, GET /api/auth/me, POST /api/auth/switch-context; Users/User_Roles/Roles/Vendors
-    Description: Integration tests for authentication flows: valid/invalid bcrypt login, token issuance, /me principal shape, dual-role context switching, and 401/403 guards. Runs against the app factory from src/app.ts via supertest with a seeded disposable database.
+    Description: Integration tests for authentication flows and profile updates: valid/invalid bcrypt login, token issuance, /me principal shape, dual-role context switching, PATCH /api/users/me partial-update semantics, and 401/403 guards. Runs against the app factory from src/app.ts via supertest with a seeded disposable database.
     Prerequisites: backend/src/app.ts, backend/tests seeded pckal_db (database/02_sample_data), backend/.env test credentials
 */
 
@@ -107,5 +107,52 @@ describe('POST /api/auth/switch-context', () => {
       .set(auth(session.token))
       .send({ role: 'vendor' });
     expect(res.status).toBe(403);
+  });
+});
+
+describe('PATCH /api/users/me', () => {
+  it('preserves omitted fields and clears fields explicitly set to null', async () => {
+    const session = await loginAs('juan_dc');
+    const h = auth(session.token);
+
+    const before = await (await api()).get('/api/users/me').set(h);
+    expect(before.status).toBe(200);
+    const orig = {
+      fullName: before.body.fullName as string,
+      phone: (before.body.phone ?? null) as string | null,
+      address: (before.body.address ?? null) as string | null,
+    };
+
+    try {
+      const set = await (await api())
+        .patch('/api/users/me')
+        .set(h)
+        .send({ phone: '0917-000-0000', address: '123 Test St' });
+      expect(set.status).toBe(200);
+
+      // A partial PATCH must not wipe phone/address back to NULL.
+      const partial = await (await api())
+        .patch('/api/users/me')
+        .set(h)
+        .send({ fullName: 'Juan Partial' });
+      expect(partial.status).toBe(200);
+      expect(partial.body.fullName).toBe('Juan Partial');
+      expect(partial.body.phone).toBe('0917-000-0000');
+      expect(partial.body.address).toBe('123 Test St');
+
+      // An explicit null clears the nullable field.
+      const cleared = await (await api())
+        .patch('/api/users/me')
+        .set(h)
+        .send({ phone: null });
+      expect(cleared.status).toBe(200);
+      expect(cleared.body.phone ?? null).toBeNull();
+      expect(cleared.body.address).toBe('123 Test St');
+    } finally {
+      await (await api())
+        .patch('/api/users/me')
+        .set(h)
+        .send({ fullName: orig.fullName, phone: orig.phone, address: orig.address });
+    }
   });
 });

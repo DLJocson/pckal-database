@@ -181,4 +181,36 @@ describe('admin reports', () => {
       .set(auth(session.token));
     expect(res.status).toBe(404);
   });
+
+  it('emits a CSV header row matching the JSON columns for every report', async () => {
+    const session = await loginAs('admin_marco');
+    const h = auth(session.token);
+    const reports = [
+      'best-selling-products',
+      'monthly-sales',
+      'vendor-sales-summary',
+      'low-stock-inventory',
+      'product-ratings',
+      'vendor-ratings',
+      'multi-vendor-orders',
+      'never-ordered-customers',
+      'unreviewed-completed-items',
+      'discount-impact',
+      'top-customers',
+    ];
+    const csvEscape = (v: unknown) => {
+      const s = v === null || v === undefined ? '' : String(v);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    for (const name of reports) {
+      const json = await (await api()).get(`/api/admin/reports/${name}`).set(h);
+      const csv = await (await api()).get(`/api/admin/reports/${name}.csv`).set(h);
+      expect(csv.status, name).toBe(200);
+      const headerLine = csv.text.split('\r\n')[0];
+      const expectedHeader = json.body.columns.map(csvEscape).join(',');
+      expect(headerLine, name).toBe(expectedHeader);
+      // Even a 0-row report must still produce the header line.
+      expect(csv.text.trim().length).toBeGreaterThan(0);
+    }
+  });
 });

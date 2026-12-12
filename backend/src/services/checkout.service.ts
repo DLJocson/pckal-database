@@ -49,18 +49,15 @@ export async function checkout(userId: number, input: CheckoutRequest): Promise<
 }
 
 export async function getOrderSummary(orderId: number): Promise<OrderSummaryDto> {
-  const [orderRows] = await appPool.query<RowDataPacket[]>(ordersQueries.orderById, [orderId, -1]);
-  // orderById filters by user; for summary use a direct lookup instead.
   const [rows] = await appPool.query<RowDataPacket[]>(
     `SELECT order_id, order_status FROM Orders WHERE order_id = ?`,
     [orderId],
   );
-  void orderRows;
   const order = rows[0];
   if (!order) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
 
   const [voRows] = await appPool.query<RowDataPacket[]>(
-    `SELECT vendor_order_id FROM Vendor_Orders WHERE order_id = ?`,
+    `SELECT vendor_order_id, vendor_order_status FROM Vendor_Orders WHERE order_id = ?`,
     [orderId],
   );
   const ids = voRows.map((r) => Number(r.vendor_order_id));
@@ -79,7 +76,10 @@ export async function getOrderSummary(orderId: number): Promise<OrderSummaryDto>
   return {
     orderId,
     status: String(order.order_status),
-    overallStatus: deriveOverallStatus(order.order_status, []),
+    overallStatus: deriveOverallStatus(
+      String(order.order_status),
+      voRows.map((r) => String(r.vendor_order_status)),
+    ),
     itemCount,
     grandTotal,
     vendorCount: ids.length,

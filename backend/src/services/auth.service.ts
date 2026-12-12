@@ -37,7 +37,7 @@ async function loadRoles(pool: Pool, userId: number): Promise<RoleName[]> {
 
 async function loadVendor(pool: Pool, userId: number): Promise<VendorLinkRow | null> {
   const [rows] = await pool.query<VendorLinkRow[]>(
-    `SELECT vendor_id, store_name FROM Vendors WHERE user_id = ? LIMIT 1`,
+    `SELECT vendor_id, store_name FROM Vendors WHERE user_id = ? AND account_status = 'active' LIMIT 1`,
     [userId],
   );
   return rows[0] ?? null;

@@ -524,6 +524,7 @@ export interface VendorPromotionRow extends RowDataPacket {
   start_date: unknown;
   end_date: unknown;
   created_at: Date | string;
+  promo_state?: 'active' | 'upcoming' | 'expired' | string | null;
 }
 
 export function mapVendorPromotion(row: VendorPromotionRow): VendorPromotionDto {
@@ -536,7 +537,16 @@ export function mapVendorPromotion(row: VendorPromotionRow): VendorPromotionDto 
     startDate: toDateOnly(row.start_date),
     endDate: toDateOnly(row.end_date),
     createdAt: dateStr(row.created_at) ?? '',
+    state: (row.promo_state as VendorPromotionDto['state']) ?? derivePromoState(row.start_date, row.end_date),
   };
+}
+
+function derivePromoState(start: unknown, end: unknown): VendorPromotionDto['state'] {
+  const today = new Date().toISOString().slice(0, 10);
+  const s = toDateOnly(start);
+  const e = toDateOnly(end);
+  if (today >= s && today <= e) return 'active';
+  return today < s ? 'upcoming' : 'expired';
 }
 
 // ---------- Admin ----------

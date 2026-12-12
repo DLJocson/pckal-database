@@ -205,6 +205,7 @@ export interface OrderItemDto {
   discountPerUnit: number;
   lineTotal: number;
   review: ReviewDto | null;
+  reviewable?: boolean; // true when the item is eligible for a verified-buyer review
 }
 
 export interface VendorOrderDto {
@@ -294,6 +295,7 @@ export interface VendorPromotionDto {
   startDate: string;
   endDate: string;
   createdAt: string;
+  state: 'active' | 'upcoming' | 'expired';
 }
 
 export interface VendorSalesSummaryDto {
@@ -427,6 +429,7 @@ export const productQuerySchema = z.object({
   brand: z.string().max(50).optional(),
   minPrice: z.coerce.number().min(0).optional(),
   maxPrice: z.coerce.number().min(0).optional(),
+  inStock: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });

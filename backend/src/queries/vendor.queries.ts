@@ -104,7 +104,12 @@ export const vendorQueries = {
 
   promotions: `
     SELECT pr.promotion_id, pr.vendor_product_id, pr.discount_type, pr.discount_value,
-           pr.start_date, pr.end_date, pr.created_at, p.product_name
+           pr.start_date, pr.end_date, pr.created_at, p.product_name,
+           CASE
+             WHEN CURDATE() BETWEEN pr.start_date AND pr.end_date THEN 'active'
+             WHEN CURDATE() < pr.start_date THEN 'upcoming'
+             ELSE 'expired'
+           END AS promo_state
     FROM Promotions pr
     JOIN Vendor_Products vp ON vp.vendor_product_id = pr.vendor_product_id
     JOIN Products p ON p.product_id = vp.product_id

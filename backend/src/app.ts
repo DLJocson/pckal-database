@@ -8,6 +8,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import { env } from './config/environment.config';
 import { authRouter } from './routes/auth.routes';
 import { usersRouter } from './routes/users.routes';
 import { catalogRouter } from './routes/catalog.routes';
@@ -25,7 +26,12 @@ export function createApp() {
 
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors());
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((o) => o.trim()) : true,
+      exposedHeaders: ['Content-Disposition'],
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', async (_req, res) => {
