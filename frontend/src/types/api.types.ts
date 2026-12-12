@@ -51,6 +51,10 @@ export interface OfferDto {
   vendorId: number;
   vendorName: string;
   vendorSku: string;
+  productId: number;
+  productName: string;
+  brand: string;
+  modelNumber: string | null;
   status: string;
   quantityOnHand: number;
   lowStockThreshold: number;

@@ -165,30 +165,11 @@ export async function getStorefront(vendorId: number): Promise<StorefrontDto> {
   const [ratingRes, salesRes, listingRes] = await Promise.all([
     readonlyPool.query<RowDataPacket[]>(catalogQueries.vendorRating, [vendorId]),
     readonlyPool.query<RowDataPacket[]>(catalogQueries.vendorSalesSummary, [vendorId]),
-    readonlyPool.query<RowDataPacket[]>(catalogQueries.vendorListings, [vendorId]),
+    readonlyPool.query<OfferRow[]>(catalogQueries.vendorListings, [vendorId]),
   ]);
   const rating = ratingRes[0]?.[0];
   const sales = salesRes[0]?.[0];
-  const listingRows = listingRes[0];
-
-  const offers: OfferDto[] = listingRows.map((row) =>
-    mapOffer({
-      vendor_product_id: Number(row.vendor_product_id),
-      vendor_id: Number(row.vendor_id),
-      vendor_name: String(row.vendor_name),
-      product_id: Number(row.product_id),
-      seller_sku: String(row.seller_sku),
-      listing_status: String(row.listing_status),
-      quantity_on_hand: Number(row.quantity_on_hand ?? 0),
-      low_stock_threshold: Number(row.low_stock_threshold ?? 5),
-      regular_price: Number(row.price),
-      effective_price: Number(row.effective_price),
-      discount_per_unit: Number(row.price) - Number(row.effective_price),
-      promotion_id: null,
-      discount_type: null,
-      discount_value: null,
-    } as OfferRow),
-  );
+  const offers: OfferDto[] = listingRes[0].map(mapOffer);
 
   return {
     vendor: mapVendor(vendor),

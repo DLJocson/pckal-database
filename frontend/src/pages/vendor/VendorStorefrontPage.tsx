@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/api/api-endpoints.ts catalogApi.storefront/vendorReviews, OfferCard.tsx, RatingStars.tsx
 */
 
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { MapPin, Phone, Store } from 'lucide-react';
 import { catalogApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
@@ -83,7 +83,15 @@ export function VendorStorefrontPage() {
         <div className="grid sm:grid-cols-2 gap-3 mb-8">
           {s.listings.map((offer) => (
             <div key={offer.vendorProductId} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-3.5">
-              <div className="font-mono text-[10px] text-[var(--pckal-text-muted)] mb-2">{offer.vendorSku}</div>
+              <Link
+                to={`/products/${offer.productId}`}
+                className="block font-medium text-sm text-[var(--pckal-text-primary)] hover:text-[#9929EA] transition-colors"
+              >
+                {offer.productName}
+              </Link>
+              <div className="font-mono text-[10px] text-[var(--pckal-text-muted)] mb-2">
+                {[offer.brand, offer.modelNumber, offer.vendorSku].filter(Boolean).join(' · ')}
+              </div>
               <OfferCard offer={offer} />
             </div>
           ))}

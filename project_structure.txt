@@ -1,4 +1,61 @@
-c:\Users\dljocson\Documents\GitHub\pckal-database
+C:\Users\dljocson\Documents\GitHub\pckal-database
+├── backend
+│   ├── src
+│   │   ├── config
+│   │   │   ├── database.config.ts
+│   │   │   └── environment.config.ts
+│   │   ├── mappers
+│   │   │   └── database-dto.mapper.ts
+│   │   ├── middleware
+│   │   │   ├── authentication.middleware.ts
+│   │   │   ├── error-handler.middleware.ts
+│   │   │   └── validation.middleware.ts
+│   │   ├── queries
+│   │   │   ├── admin.queries.ts
+│   │   │   ├── cart.queries.ts
+│   │   │   ├── catalog.queries.ts
+│   │   │   ├── orders.queries.ts
+│   │   │   ├── reports.queries.ts
+│   │   │   └── vendor.queries.ts
+│   │   ├── routes
+│   │   │   ├── admin.routes.ts
+│   │   │   ├── auth.routes.ts
+│   │   │   ├── cart.routes.ts
+│   │   │   ├── catalog.routes.ts
+│   │   │   ├── checkout.routes.ts
+│   │   │   ├── orders.routes.ts
+│   │   │   ├── reviews.routes.ts
+│   │   │   ├── users.routes.ts
+│   │   │   └── vendor.routes.ts
+│   │   ├── services
+│   │   │   ├── admin.service.ts
+│   │   │   ├── auth.service.ts
+│   │   │   ├── cart.service.ts
+│   │   │   ├── catalog.service.ts
+│   │   │   ├── checkout.service.ts
+│   │   │   ├── orders.service.ts
+│   │   │   ├── reports.service.ts
+│   │   │   ├── reviews.service.ts
+│   │   │   ├── users.service.ts
+│   │   │   └── vendor.service.ts
+│   │   ├── types
+│   │   │   ├── auth.types.ts
+│   │   │   └── dto.types.ts
+│   │   ├── app.ts
+│   │   └── server.ts
+│   ├── tests
+│   │   ├── admin-reports.integration.test.ts
+│   │   ├── auth.integration.test.ts
+│   │   ├── cart-checkout.integration.test.ts
+│   │   ├── catalog.integration.test.ts
+│   │   ├── orders-reviews.integration.test.ts
+│   │   ├── test-utils.ts
+│   │   └── vendor.integration.test.ts
+│   ├── .env
+│   ├── .env.example
+│   ├── package-lock.json
+│   ├── package.json
+│   └── tsconfig.json
 ├── database
 │   ├── 01_schema
 │   │   ├── a_identity_and_access
@@ -111,7 +168,77 @@ c:\Users\dljocson\Documents\GitHub\pckal-database
 │   ├── data_dictionary.pdf
 │   ├── execution_order.md
 │   └── project_proposal.pdf
+├── frontend
+│   ├── src
+│   │   ├── api
+│   │   │   ├── api-client.ts
+│   │   │   ├── api-endpoints.ts
+│   │   │   └── dto-mappers.ts
+│   │   ├── components
+│   │   │   ├── domain
+│   │   │   │   ├── OfferCard.tsx
+│   │   │   │   ├── OrderStatusStepper.tsx
+│   │   │   │   ├── ProductCard.tsx
+│   │   │   │   └── RatingStars.tsx
+│   │   │   ├── layout
+│   │   │   │   ├── AppNavbar.tsx
+│   │   │   │   └── WorkspaceSwitcherBanner.tsx
+│   │   │   └── ui
+│   │   │       ├── DataTable.tsx
+│   │   │       ├── EmptyState.tsx
+│   │   │       ├── Modal.tsx
+│   │   │       ├── StatusBadge.tsx
+│   │   │       └── Toast.tsx
+│   │   ├── context
+│   │   │   ├── AuthContext.tsx
+│   │   │   └── ThemeContext.tsx
+│   │   ├── hooks
+│   │   │   └── useApi.ts
+│   │   ├── pages
+│   │   │   ├── admin
+│   │   │   │   ├── AdminCategoriesPage.tsx
+│   │   │   │   ├── AdminListingsPage.tsx
+│   │   │   │   ├── AdminProductsPage.tsx
+│   │   │   │   ├── AdminReportsPage.tsx
+│   │   │   │   ├── AdminUsersPage.tsx
+│   │   │   │   └── AdminVendorsPage.tsx
+│   │   │   ├── auth
+│   │   │   │   └── LoginPage.tsx
+│   │   │   ├── customer
+│   │   │   │   ├── CartPage.tsx
+│   │   │   │   ├── CatalogPage.tsx
+│   │   │   │   ├── CheckoutPage.tsx
+│   │   │   │   ├── ComparePage.tsx
+│   │   │   │   ├── OrderDetailPage.tsx
+│   │   │   │   ├── OrdersPage.tsx
+│   │   │   │   ├── ProductDetailPage.tsx
+│   │   │   │   ├── ProfilePage.tsx
+│   │   │   │   └── PromotionsPage.tsx
+│   │   │   └── vendor
+│   │   │       ├── VendorDashboardPage.tsx
+│   │   │       ├── VendorFulfillmentPage.tsx
+│   │   │       ├── VendorInventoryPage.tsx
+│   │   │       ├── VendorListingsPage.tsx
+│   │   │       ├── VendorPromotionsPage.tsx
+│   │   │       ├── VendorRatingsPage.tsx
+│   │   │       ├── VendorSalesPage.tsx
+│   │   │       └── VendorStorefrontPage.tsx
+│   │   ├── theme
+│   │   │   ├── global.css
+│   │   │   └── tokens.css
+│   │   ├── types
+│   │   │   ├── api.types.ts
+│   │   │   └── auth.types.ts
+│   │   ├── App.tsx
+│   │   └── main.tsx
+│   ├── .env.example
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── vite.config.ts
 ├── .gitattributes
+├── .gitignore
 ├── README.md
 ├── project_structure.txt
 └── project_tree.py

@@ -159,14 +159,19 @@ export const catalogQueries = {
     WHERE vendor_id = ?`,
 
   vendorListings: `
-    SELECT vlp.vendor_product_id, vlp.vendor_id, vlp.vendor_name, vlp.product_id,
-           vlp.product_name, vlp.brand, vlp.seller_sku, vlp.listing_status,
-           vlp.quantity_on_hand, COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold,
-           vlp.regular_price AS price, vlp.effective_price
+    SELECT vlp.vendor_product_id, vlp.vendor_id, vlp.vendor_name, vlp.vendor_status,
+           vlp.product_id, vlp.product_name, vlp.brand, p.model_number, vlp.seller_sku,
+           vlp.listing_status, vlp.quantity_on_hand,
+           COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold,
+           vlp.regular_price, vlp.effective_price, vlp.discount_per_unit,
+           vlp.promotion_id, vlp.discount_type, vlp.discount_value,
+           vlp.promo_start_date, vlp.promo_end_date
     FROM vw_vendor_listing_pricing vlp
+    JOIN Products p ON p.product_id = vlp.product_id
     LEFT JOIN Inventory inv ON inv.vendor_product_id = vlp.vendor_product_id
     WHERE vlp.vendor_id = ?
       AND vlp.vendor_status = 'active'
+      AND vlp.listing_status = 'active'
     ORDER BY vlp.product_name`,
 
   vendorReviews: `

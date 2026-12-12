@@ -169,6 +169,7 @@ export interface OfferRow extends RowDataPacket {
   product_id: number;
   product_name?: string;
   brand?: string;
+  model_number?: string | null;
   seller_sku: string;
   listing_status: string;
   quantity_on_hand: number;
@@ -189,6 +190,10 @@ export function mapOffer(row: OfferRow): OfferDto {
     vendorId: row.vendor_id,
     vendorName: row.vendor_name,
     vendorSku: row.seller_sku,
+    productId: row.product_id,
+    productName: row.product_name ?? '',
+    brand: row.brand ?? '',
+    modelNumber: row.model_number ?? null,
     status: row.listing_status,
     quantityOnHand: num(row.quantity_on_hand),
     lowStockThreshold: num(row.low_stock_threshold ?? 5),

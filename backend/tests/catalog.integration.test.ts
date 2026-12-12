@@ -172,6 +172,19 @@ describe('GET /api/vendors/:id/storefront and /reviews', () => {
     expect(res.body).toHaveProperty('rating');
     expect(res.body).toHaveProperty('sales');
     expect(res.body).toHaveProperty('listings');
+    expect(res.body.listings.length).toBeGreaterThan(0);
+    const listing = res.body.listings[0];
+    expect(typeof listing.productId).toBe('number');
+    expect(typeof listing.productName).toBe('string');
+    expect(listing.productName.length).toBeGreaterThan(0);
+    expect(typeof listing.brand).toBe('string');
+    expect(listing).toHaveProperty('modelNumber');
+    expect(typeof listing.vendorSku).toBe('string');
+    expect(typeof listing.regularPrice).toBe('number');
+    expect(typeof listing.effectivePrice).toBe('number');
+    expect(typeof listing.quantityOnHand).toBe('number');
+    // inactive listing (PF-KBD-K2) must be excluded from the public storefront
+    expect(res.body.listings.some((l: { vendorSku: string }) => l.vendorSku === 'PF-KBD-K2')).toBe(false);
   });
 
   it('404s for unknown vendor', async () => {
