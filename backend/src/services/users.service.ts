@@ -1,6 +1,80 @@
 /*
     File: backend/src/services/users.service.ts
     Target Object(s): Users
-    Description: Profile service for GET/PATCH /api/users/me. Maps DB column names (phone_number, default_shipping_address, account_status) to the public DTO (phone, address, status) and restricts updates to self-service fields.
-    Prerequisites: backend/src/config/database.config.ts app pool, backend/src/mappers/database-dto.mapper.ts, Users table
+    Description: Customer profile service: read and update own profile fields (full_name, email, phone_number, default_shipping_address) plus optional password change verified against the stored bcrypt hash.
+    Prerequisites: backend/src/config/database.config.ts app pool, backend/src/services/auth.service.ts hash helpers
 */
+
+import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import { appPool } from '../config/database.config';
+import { HttpError } from '../middleware/authentication.middleware';
+import { hashPassword, verifyPassword } from './auth.service';
+import type { AuthMeResponse } from '../types/auth.types';
+
+type UpdateProfileRequest = {
+  fullName?: string;
+  email?: string;
+  phone?: string | null;
+  address?: string | null;
+  currentPassword?: string;
+  newPassword?: string;
+};
+
+export { type UpdateProfileRequest };
+
+interface UserRow extends RowDataPacket {
+  user_id: number;
+  username: string;
+  email: string;
+  password_hash: string;
+  full_name: string;
+  phone_number: string | null;
+  default_shipping_address: string | null;
+  account_status: string;
+  created_at: Date | string;
+}
+
+export async function getProfile(userId: number): Promise<AuthMeResponse> {
+  const { me } = await import('./auth.service');
+  return me(userId);
+}
+
+export async function updateProfile(userId: number, input: UpdateProfileRequest): Promise<AuthMeResponse> {
+  const [rows] = await appPool.query<UserRow[]>(
+    `SELECT user_id, password_hash FROM Users WHERE user_id = ?`,
+    [userId],
+  );
+  const user = rows[0];
+  if (!user) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+
+  let newHash: string | null = null;
+  if (input.newPassword) {
+    if (!input.currentPassword) {
+      throw new HttpError(400, 'VALIDATION', 'currentPassword is required to set a new password.');
+    }
+    const ok = await verifyPassword(input.currentPassword, user.password_hash);
+    if (!ok) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect.');
+    newHash = await hashPassword(input.newPassword);
+  }
+
+  await appPool.query<ResultSetHeader>(
+    `UPDATE Users
+        SET email = COALESCE(?, email),
+            full_name = COALESCE(?, full_name),
+            phone_number = ?,
+            default_shipping_address = ?,
+            password_hash = COALESCE(?, password_hash)
+      WHERE user_id = ?`,
+    [
+      input.email ?? null,
+      input.fullName ?? null,
+      input.phone ?? null,
+      input.address ?? null,
+      newHash,
+      userId,
+    ],
+  );
+
+  const { me } = await import('./auth.service');
+  return me(userId);
+}

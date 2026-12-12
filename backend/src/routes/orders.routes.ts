@@ -1,6 +1,33 @@
 /*
     File: backend/src/routes/orders.routes.ts
     Target Object(s): GET /api/orders, GET /api/orders/:id
-    Description: Customer order history routes. Returns the user's Orders with Vendor_Orders, Order_Items, Payments, Shipments, and Reviews, computing the derived overall_status in the DTO layer since Orders.order_status has no 'shipped' value.
-    Prerequisites: backend/src/services/orders.service.ts, Orders/Vendor_Orders/Order_Items/Payments/Shipments/Reviews tables
+    Description: Customer order route controller. Lists and details own orders with derived overall_status; ownership enforced by user_id filter in orders.service.
+    Prerequisites: backend/src/services/orders.service.ts, idParamSchema
 */
+
+import { Router } from 'express';
+import { getOrder, listOrders } from '../services/orders.service';
+import { authenticate, requireAuth } from '../middleware/authentication.middleware';
+import { validate } from '../middleware/validation.middleware';
+import { idParamSchema } from '../types/dto.types';
+
+export const ordersRouter = Router();
+
+ordersRouter.use(authenticate, requireAuth);
+
+ordersRouter.get('/', async (req, res, next) => {
+  try {
+    res.json(await listOrders(req.user!.sub));
+  } catch (err) {
+    next(err);
+  }
+});
+
+ordersRouter.get('/:id', validate({ params: idParamSchema }), async (req, res, next) => {
+  try {
+    const { id } = req.validated?.params as { id: number };
+    res.json(await getOrder(req.user!.sub, id));
+  } catch (err) {
+    next(err);
+  }
+});

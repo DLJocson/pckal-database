@@ -1,6 +1,40 @@
 /*
     File: backend/src/routes/auth.routes.ts
-    Target Object(s): POST /api/auth/login, GET /api/auth/me, POST /api/auth/switch-context, POST /api/auth/logout
-    Description: Authentication routes. Login verifies bcrypt password_hash against Users, issues a token, and returns roles plus vendor linkage; /me returns the current principal; switch-context selects the active role for dual-role users.
-    Prerequisites: backend/src/services/auth.service.ts, backend/src/middleware/authentication.middleware.ts, Users/User_Roles/Roles/Vendors tables
+    Target Object(s): POST /api/auth/login, GET /api/auth/me, POST /api/auth/switch-context
+    Description: Auth route controller. Login verifies credentials via auth.service, /me returns the authenticated principal, and switch-context validates role ownership and issues a refreshed JWT for dual-role workspace switching.
+    Prerequisites: backend/src/services/auth.service.ts, authentication.middleware.ts, validation.middleware.ts, loginSchema/switchContextSchema
 */
+
+import { Router } from 'express';
+import { login, me, switchContext } from '../services/auth.service';
+import { authenticate, requireAuth } from '../middleware/authentication.middleware';
+import { validate } from '../middleware/validation.middleware';
+import { loginSchema, switchContextSchema } from '../types/dto.types';
+
+export const authRouter = Router();
+
+authRouter.post('/login', validate({ body: loginSchema }), async (req, res, next) => {
+  try {
+    const body = req.validated?.body as Parameters<typeof login>[0];
+    res.json(await login(body));
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.get('/me', authenticate, requireAuth, async (req, res, next) => {
+  try {
+    res.json(await me(req.user!.sub));
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post('/switch-context', authenticate, requireAuth, validate({ body: switchContextSchema }), async (req, res, next) => {
+  try {
+    const body = req.validated?.body as Parameters<typeof switchContext>[1];
+    res.json(await switchContext(req.user!.sub, body));
+  } catch (err) {
+    next(err);
+  }
+});

@@ -1,6 +1,31 @@
 /*
     File: backend/src/routes/users.routes.ts
-    Target Object(s): GET/PATCH /api/users/me
-    Description: Self-service profile routes for the authenticated user. Reads and updates Users fields including phone_number and default_shipping_address used for checkout prefill.
-    Prerequisites: backend/src/services/users.service.ts, backend/src/middleware/authentication.middleware.ts, Users table
+    Target Object(s): GET /api/users/me, PATCH /api/users/me
+    Description: Profile route controller for the authenticated customer. Delegates to users.service for read/update of own profile fields and optional password change.
+    Prerequisites: backend/src/services/users.service.ts, authentication.middleware.ts, updateProfileSchema
 */
+
+import { Router } from 'express';
+import { getProfile, updateProfile } from '../services/users.service';
+import { authenticate, requireAuth } from '../middleware/authentication.middleware';
+import { validate } from '../middleware/validation.middleware';
+import { updateProfileSchema } from '../types/dto.types';
+
+export const usersRouter = Router();
+
+usersRouter.get('/me', authenticate, requireAuth, async (req, res, next) => {
+  try {
+    res.json(await getProfile(req.user!.sub));
+  } catch (err) {
+    next(err);
+  }
+});
+
+usersRouter.patch('/me', authenticate, requireAuth, validate({ body: updateProfileSchema }), async (req, res, next) => {
+  try {
+    const body = req.validated?.body as Parameters<typeof updateProfile>[1];
+    res.json(await updateProfile(req.user!.sub, body));
+  } catch (err) {
+    next(err);
+  }
+});
