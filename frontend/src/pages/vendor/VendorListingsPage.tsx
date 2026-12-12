@@ -16,6 +16,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { VendorListingDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 interface ListingForm {
   productId: number | null;
@@ -137,7 +138,7 @@ export function VendorListingsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Listings</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Listings <DbBadge obj="Vendor_Products" className="ml-2 align-middle" /> <DbBadge obj="Inventory" className="ml-2 align-middle" /> <DbBadge obj="vw_vendor_listing_pricing" className="ml-2 align-middle" /></h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Products you sell on the marketplace.</p>
         </div>
         <button
@@ -212,7 +213,12 @@ export function VendorListingsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={editing ? `Edit listing — ${editing.vendorSku}` : 'New listing'}
+        title={
+          <>
+            {editing ? `Edit listing — ${editing.vendorSku}` : 'New listing'}{' '}
+            <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
+          </>
+        }
         dirty={form.vendorSku.length > 0 || form.price.length > 0}
         width="max-w-xl"
         footer={
@@ -278,7 +284,11 @@ export function VendorListingsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete listing"
+        title={
+          <>
+            Delete listing <DbBadge obj="Vendor_Products" />
+          </>
+        }
         width="max-w-md"
         footer={
           <>

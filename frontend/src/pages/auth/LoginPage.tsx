@@ -10,6 +10,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Cpu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../api/api-client';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 export function LoginPage() {
   const { login, isAuthenticated, user } = useAuth();
@@ -46,7 +47,7 @@ export function LoginPage() {
           <div className="pckal-emblem-glow w-12 h-12 rounded-xl bg-gradient-to-br from-[#9929EA] to-[#FF5FCF] flex items-center justify-center mx-auto mb-3">
             <Cpu className="w-6 h-6 text-white" />
           </div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Sign in to PCKAL</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Sign in to PCKAL <DbBadge obj="Users" className="ml-2 align-middle" /></h1>
           <p className="text-xs text-[var(--pckal-text-muted)] mt-1">Customer, vendor, and admin accounts share this login.</p>
         </div>
 

@@ -7,6 +7,7 @@
 
 import mysql from 'mysql2/promise';
 import { env } from './environment.config';
+import { instrumentPool } from '../observability/sql-trace';
 
 function makePool(user: string, password: string): mysql.Pool {
   return mysql.createPool({
@@ -28,11 +29,11 @@ function makePool(user: string, password: string): mysql.Pool {
   });
 }
 
-export const readonlyPool = makePool(env.DB_READONLY_USER, env.DB_READONLY_PASSWORD);
-export const appPool = makePool(env.DB_APP_USER, env.DB_APP_PASSWORD);
-export const inventoryPool = makePool(env.DB_INVENTORY_USER, env.DB_INVENTORY_PASSWORD);
-export const vendorPool = makePool(env.DB_VENDOR_USER, env.DB_VENDOR_PASSWORD);
-export const adminPool = makePool(env.DB_ADMIN_USER, env.DB_ADMIN_PASSWORD);
+export const readonlyPool = instrumentPool(makePool(env.DB_READONLY_USER, env.DB_READONLY_PASSWORD));
+export const appPool = instrumentPool(makePool(env.DB_APP_USER, env.DB_APP_PASSWORD));
+export const inventoryPool = instrumentPool(makePool(env.DB_INVENTORY_USER, env.DB_INVENTORY_PASSWORD));
+export const vendorPool = instrumentPool(makePool(env.DB_VENDOR_USER, env.DB_VENDOR_PASSWORD));
+export const adminPool = instrumentPool(makePool(env.DB_ADMIN_USER, env.DB_ADMIN_PASSWORD));
 
 export const pools = {
   readonly: readonlyPool,

@@ -17,6 +17,7 @@ import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 function KpiCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -88,7 +89,7 @@ export function VendorDashboardPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Vendor workspace</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Vendor workspace <DbBadge obj="vw_vendor_sales_summary" className="ml-2 align-middle" /> <DbBadge obj="vw_low_stock_inventory" className="ml-2 align-middle" /> <DbBadge obj="vw_vendor_ratings" className="ml-2 align-middle" /></h1>
           <div className="text-sm text-[var(--pckal-text-muted)] mt-1">
             {profile.data ? (
               <>

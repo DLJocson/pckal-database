@@ -19,6 +19,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { CreateReviewRequest, OrderItemDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 function ReviewModal({
   item,
@@ -66,7 +67,11 @@ function ReviewModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Review ${item.productName}`}
+      title={
+        <>
+          Review {item.productName} <DbBadge obj="Reviews" />
+        </>
+      }
       dirty={reviewText.length > 0 || productRating > 0 || sellerRating > 0}
       footer={
         <>
@@ -84,6 +89,7 @@ function ReviewModal({
         </>
       }
     >
+      <div className="mb-3 flex gap-1.5"><DbBadge obj="Reviews" /><DbBadge obj="fn_calculate_order_total" /></div>
       <form id="review-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
           <div className="text-xs font-medium text-[var(--pckal-text-secondary)] mb-1.5">Product rating *</div>
@@ -180,7 +186,7 @@ export function OrderDetailPage() {
 
       <div className="flex items-start justify-between gap-4 mb-5 flex-wrap">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] font-mono">Order #{o.id}</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] font-mono">Order #{o.id} <DbBadge obj="Orders" className="ml-2 align-middle" /> <DbBadge obj="Vendor_Orders" className="ml-2 align-middle" /> <DbBadge obj="Shipments" className="ml-2 align-middle" /></h1>
           <div className="text-xs text-[var(--pckal-text-muted)] mt-1">
             Placed {formatDateTime(o.orderDate)} · Ship to: {o.shippingAddress}
             {o.completionDate && ` · Completed ${formatDate(o.completionDate)}`}

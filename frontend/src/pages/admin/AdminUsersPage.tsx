@@ -17,6 +17,7 @@ import { showToast, toastError } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { RoleName } from '../../types/auth.types';
 import type { AdminUserDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 const ALL_ROLES: RoleName[] = ['customer', 'vendor', 'administrator'];
 
@@ -149,7 +150,7 @@ export function AdminUsersPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Users</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Users <DbBadge obj="Users" className="ml-2 align-middle" /> <DbBadge obj="User_Roles" className="ml-2 align-middle" /> <DbBadge obj="Roles" className="ml-2 align-middle" /></h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">All platform accounts and their role assignments.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -215,7 +216,12 @@ export function AdminUsersPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={editing ? `Edit user — @${editing.username}` : 'New user'}
+        title={
+          <>
+            {editing ? `Edit user — @${editing.username}` : 'New user'} <DbBadge obj="Users" />{' '}
+            <DbBadge obj="User_Roles" /> <DbBadge obj="Roles" />
+          </>
+        }
         dirty={form.fullName.length > 0 || form.password.length > 0}
         width="max-w-xl"
         footer={
@@ -303,7 +309,11 @@ export function AdminUsersPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete user"
+        title={
+          <>
+            Delete user <DbBadge obj="Users" />
+          </>
+        }
         width="max-w-md"
         footer={
           <>

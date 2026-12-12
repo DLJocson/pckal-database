@@ -11,6 +11,7 @@ import type { ProductDto } from '../../types/api.types';
 import { formatPHP, specChip } from '../../api/dto-mappers';
 import { RatingStars } from './RatingStars';
 import { StockBadge } from '../ui/StatusBadge';
+import { DbBadge } from '../ui/DbBadge';
 
 const TYPE_ICONS = { cpu: Cpu, gpu: Monitor, other: Box } as const;
 
@@ -32,6 +33,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
             <Tag className="w-2.5 h-2.5" /> Promo
           </span>
         )}
+        <DbBadge obj="vw_product_catalog" className="absolute top-2 right-2" />
       </div>
       <div className="p-3.5 flex-1 flex flex-col">
         <div className="text-[10px] font-medium text-[var(--pckal-text-muted)] mb-1">

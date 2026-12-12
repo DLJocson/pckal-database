@@ -11,6 +11,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatDate, formatDateTime, formatPHP, paymentMethodLabel } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 export function OrdersPage() {
   const orders = useApi(() => ordersApi.list(), []);
@@ -18,7 +19,7 @@ export function OrdersPage() {
 
   return (
     <div className="pckal-view-enter max-w-5xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">My orders</h1>
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">My orders <DbBadge obj="Orders" className="ml-2 align-middle" /></h1>
 
       {orders.loading ? (
         <SkeletonRows rows={6} cols={4} />

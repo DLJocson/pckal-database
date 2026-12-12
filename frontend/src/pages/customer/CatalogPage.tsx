@@ -12,6 +12,7 @@ import { catalogApi, type ProductQuery } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { ProductCard } from '../../components/domain/ProductCard';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 const TYPE_OPTIONS = [
   { value: '', label: 'All types' },
@@ -98,7 +99,7 @@ export function CatalogPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Component catalog</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Component catalog <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" /></h1>
           <div className="text-sm text-[var(--pckal-text-muted)] mt-1">
             {products.data ? `${products.data.items.length} products` : 'Live inventory across all vendors'}
           </div>

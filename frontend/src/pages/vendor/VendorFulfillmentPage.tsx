@@ -17,6 +17,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { VendorOrderDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 const NEXT_STATUSES: Record<string, { value: string; label: string }[]> = {
   pending: [
@@ -90,7 +91,12 @@ function FulfillmentModal({
     <Modal
       open={order !== null}
       onClose={onClose}
-      title={`Fulfill suborder #${order.vendorOrderId}`}
+      title={
+        <>
+          Fulfill suborder #{order.vendorOrderId} <DbBadge obj="sp_update_vendor_order_status" />{' '}
+          <DbBadge obj="Shipments" />
+        </>
+      }
       dirty={status.length > 0 || carrierName.length > 0 || trackingNumber.length > 0}
       width="max-w-xl"
       footer={
@@ -201,7 +207,7 @@ export function VendorFulfillmentPage() {
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Order fulfillment</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Order fulfillment <DbBadge obj="Vendor_Orders" className="ml-2 align-middle" /> <DbBadge obj="Order_Items" className="ml-2 align-middle" /> <DbBadge obj="Shipments" className="ml-2 align-middle" /> <DbBadge obj="sp_update_vendor_order_status" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Process, ship, and complete customer suborders.</p>
       </div>
 

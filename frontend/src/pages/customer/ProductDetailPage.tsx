@@ -15,6 +15,7 @@ import { OfferCard } from '../../components/domain/OfferCard';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import type { ProductDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 function specRows(product: ProductDto): [string, string][] {
   if (product.type === 'cpu' && product.cpu) {
@@ -89,6 +90,7 @@ export function ProductDetailPage() {
           </div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">
             {p.brand} {p.name}
+            <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" />
           </h1>
           {p.variant && <div className="text-sm text-[var(--pckal-text-muted)] mt-0.5">{p.variant}</div>}
           {p.rating.reviewCount > 0 ? (
@@ -130,7 +132,7 @@ export function ProductDetailPage() {
 
         <div>
           <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-2">
-            Vendor offers ({offers.length}) — sorted by price
+            Vendor offers ({offers.length}) — sorted by price <DbBadge obj="vw_vendor_listing_pricing" className="ml-2 align-middle" />
           </div>
           <div className="space-y-2">
             {offers.length === 0 ? (
@@ -148,7 +150,7 @@ export function ProductDetailPage() {
 
       <div className="mt-6">
         <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-2">
-          Customer reviews ({reviewList.length})
+          Customer reviews ({reviewList.length}) <DbBadge obj="Reviews" className="ml-2 align-middle" /> <DbBadge obj="vw_product_ratings" className="ml-2 align-middle" />
         </div>
         {reviews.loading ? (
           <SkeletonRows rows={3} cols={2} />

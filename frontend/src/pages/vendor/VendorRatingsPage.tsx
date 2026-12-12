@@ -10,6 +10,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatDate } from '../../api/dto-mappers';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 export function VendorRatingsPage() {
   const me = useApi(() => vendorApi.getMe(), []);
@@ -23,7 +24,7 @@ export function VendorRatingsPage() {
   return (
     <div className="pckal-view-enter max-w-4xl mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Customer ratings</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Customer ratings <DbBadge obj="vw_vendor_ratings" className="ml-2 align-middle" /> <DbBadge obj="Reviews" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Reviews left by verified buyers of {me.data?.storeName ?? 'your store'}.
         </p>

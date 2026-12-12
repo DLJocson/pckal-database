@@ -10,6 +10,7 @@ import { Download, FileBarChart } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { DataTable } from '../../components/ui/DataTable';
+import { DbBadge } from '../../components/ui/DbBadge';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { showToast, toastError } from '../../components/ui/Toast';
 import type { ReportName } from '../../types/api.types';
@@ -27,6 +28,21 @@ const REPORTS: { key: ReportName; label: string; description: string }[] = [
   { key: 'discount-impact', label: 'Discount impact', description: 'Promotion-driven savings per listing.' },
   { key: 'top-customers', label: 'Top customers', description: 'Customers ranked by completed order spend.' },
 ];
+
+/** Database object (view/table) backing each report. */
+const REPORT_OBJECT: Record<ReportName, string> = {
+  'best-selling-products': 'vw_best_selling_products',
+  'monthly-sales': 'vw_monthly_sales',
+  'vendor-sales-summary': 'vw_vendor_sales_summary',
+  'low-stock-inventory': 'vw_low_stock_inventory',
+  'product-ratings': 'vw_product_ratings',
+  'vendor-ratings': 'vw_vendor_ratings',
+  'multi-vendor-orders': 'Vendor_Orders',
+  'never-ordered-customers': 'Orders',
+  'unreviewed-completed-items': 'Order_Items',
+  'discount-impact': 'Promotions',
+  'top-customers': 'Orders',
+};
 
 export function AdminReportsPage() {
   const [report, setReport] = useState<ReportName>('best-selling-products');
@@ -75,8 +91,9 @@ export function AdminReportsPage() {
         </button>
       </div>
 
-      <p className="text-xs text-[var(--pckal-text-muted)] mb-4">
+      <p className="text-xs text-[var(--pckal-text-muted)] mb-4 flex items-center gap-2 flex-wrap">
         {REPORTS.find((r) => r.key === report)?.description}
+        <DbBadge obj={REPORT_OBJECT[report]} />
       </p>
 
       {result.loading ? (

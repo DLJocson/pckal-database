@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { Badge, StockBadge } from '../ui/StatusBadge';
+import { DbBadge } from '../ui/DbBadge';
 import { RatingStars } from './RatingStars';
 import type { OfferDto } from '../../types/api.types';
 import { formatPHP } from '../../api/dto-mappers';
@@ -83,6 +84,7 @@ export function OfferCard({
           {offer.hasPromotion && offer.promotion
             ? `${offer.promotion.type === 'percentage' ? `${offer.promotion.value}%` : formatPHP(offer.promotion.value)} off · ends ${offer.promotion.endDate}`
             : ''}
+          {offer.hasPromotion && <DbBadge obj="fn_calculate_promotional_price" className="ml-1.5" />}
         </span>
         <button
           disabled={outOfStock || adding}

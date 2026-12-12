@@ -110,3 +110,10 @@ select option { background: var(--pckal-surface-1); color: var(--pckal-text-prim
   .pckal-toast-enter { transform: translate(-50%, 0) !important; }
   .pckal-card-hover, .pckal-card-hover:hover, button, input, select, textarea { transition: none !important; transform: none !important; }
 }
+
+/* Presentation mode: hide all developer/database debug chrome. The
+   Exit presentation control stays visible (it is not .debug-chrome). */
+html.presentation-mode .db-badge,
+html.presentation-mode .debug-chrome,
+body.presentation-mode .db-badge,
+body.presentation-mode .debug-chrome { display: none !important; }

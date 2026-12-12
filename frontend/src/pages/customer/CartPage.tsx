@@ -15,6 +15,7 @@ import { formatPHP } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { showToast, toastError } from '../../components/ui/Toast';
 import type { CartItemDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 function CartLine({ item, refresh }: { item: CartItemDto; refresh: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -127,7 +128,7 @@ export function CartPage() {
 
   return (
     <div className="pckal-view-enter max-w-6xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">Shopping cart</h1>
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">Shopping cart <DbBadge obj="Shopping_Carts" className="ml-2 align-middle" /> <DbBadge obj="Cart_Items" className="ml-2 align-middle" /></h1>
 
       {cart.loading ? (
         <SkeletonRows rows={5} cols={6} />

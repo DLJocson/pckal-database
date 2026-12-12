@@ -14,6 +14,7 @@ import { OfferCard } from '../../components/domain/OfferCard';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 export function VendorStorefrontPage() {
   const { id } = useParams<{ id: string }>();
@@ -50,7 +51,7 @@ export function VendorStorefrontPage() {
               <Store className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">{v.storeName}</h1>
+              <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">{v.storeName} <DbBadge obj="vw_vendor_sales_summary" className="ml-2 align-middle" /> <DbBadge obj="vw_vendor_ratings" className="ml-2 align-middle" /></h1>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <StatusBadge status={v.status} />
                 {s.rating.sellerRatingCount > 0 ? (
@@ -76,7 +77,7 @@ export function VendorStorefrontPage() {
         </div>
       </div>
 
-      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">Listings ({s.listings.length})</h2>
+      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">Listings ({s.listings.length}) <DbBadge obj="vw_vendor_listing_pricing" className="ml-2 align-middle" /></h2>
       {s.listings.length === 0 ? (
         <EmptyState title="No active listings" hint="This store has no items available right now." />
       ) : (
@@ -98,7 +99,7 @@ export function VendorStorefrontPage() {
         </div>
       )}
 
-      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">Store reviews ({(reviews.data ?? []).length})</h2>
+      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">Store reviews ({(reviews.data ?? []).length}) <DbBadge obj="Reviews" className="ml-2 align-middle" /></h2>
       {reviews.loading ? (
         <SkeletonRows rows={3} cols={1} />
       ) : (reviews.data ?? []).length === 0 ? (

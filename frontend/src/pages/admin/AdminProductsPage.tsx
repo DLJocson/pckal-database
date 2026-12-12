@@ -15,6 +15,7 @@ import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyS
 import { showToast, toastError } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { AdminProductDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 type ProductType = 'cpu' | 'gpu' | 'other';
 
@@ -229,7 +230,7 @@ export function AdminProductsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Products</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Products <DbBadge obj="Products" className="ml-2 align-middle" /> <DbBadge obj="CPU_Specifications" className="ml-2 align-middle" /> <DbBadge obj="GPU_Specifications" className="ml-2 align-middle" /> <DbBadge obj="Categories" className="ml-2 align-middle" /></h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Catalog items and their CPU/GPU specifications.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -291,7 +292,12 @@ export function AdminProductsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={editing ? `Edit product #${editing.id}` : 'New product'}
+        title={
+          <>
+            {editing ? `Edit product #${editing.id}` : 'New product'} <DbBadge obj="Products" />{' '}
+            <DbBadge obj="CPU_Specifications" /> <DbBadge obj="GPU_Specifications" />
+          </>
+        }
         dirty={form.name.length > 0 || form.brand.length > 0}
         width="max-w-2xl"
         footer={
@@ -413,7 +419,11 @@ export function AdminProductsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete product"
+        title={
+          <>
+            Delete product <DbBadge obj="Products" />
+          </>
+        }
         width="max-w-md"
         footer={
           <>

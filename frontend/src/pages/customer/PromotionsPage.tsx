@@ -12,6 +12,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatDate, formatPHP } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 export function PromotionsPage() {
   const promotions = useApi(() => catalogApi.promotions(), []);
@@ -20,7 +21,7 @@ export function PromotionsPage() {
   return (
     <div className="pckal-view-enter max-w-5xl mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Promotions</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Promotions <DbBadge obj="vw_active_promotions" className="ml-2 align-middle" /> <DbBadge obj="fn_calculate_promotional_price" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Discounts applied automatically at checkout when a cart item qualifies.
         </p>

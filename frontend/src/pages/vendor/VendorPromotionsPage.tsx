@@ -16,6 +16,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { VendorListingDto, VendorPromotionDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 interface PromoForm {
   vendorProductId: number | null;
@@ -137,7 +138,7 @@ export function VendorPromotionsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Promotions</h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Promotions <DbBadge obj="Promotions" className="ml-2 align-middle" /> <DbBadge obj="vw_active_promotions" className="ml-2 align-middle" /> <DbBadge obj="trg_promotion_before_insert" className="ml-2 align-middle" /> <DbBadge obj="trg_promotion_before_update" className="ml-2 align-middle" /> <DbBadge obj="fn_calculate_promotional_price" className="ml-2 align-middle" /></h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Discounts that apply automatically at checkout.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -215,7 +216,13 @@ export function VendorPromotionsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={editing ? 'Edit promotion' : 'New promotion'}
+        title={
+          <>
+            {editing ? 'Edit promotion' : 'New promotion'} <DbBadge obj="Promotions" />{' '}
+            <DbBadge obj="trg_promotion_before_insert" /> <DbBadge obj="trg_promotion_before_update" />{' '}
+            <DbBadge obj="fn_calculate_promotional_price" />
+          </>
+        }
         dirty={form.value.length > 0 || form.startDate.length > 0}
         width="max-w-lg"
         footer={
@@ -285,7 +292,11 @@ export function VendorPromotionsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete promotion"
+        title={
+          <>
+            Delete promotion <DbBadge obj="Promotions" />
+          </>
+        }
         width="max-w-md"
         footer={
           <>

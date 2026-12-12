@@ -16,6 +16,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { InventoryRowDto, InventoryTransactionDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onClose: () => void }) {
   const txns = useApi(
@@ -25,7 +26,20 @@ function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onCl
   const list: InventoryTransactionDto[] = txns.data ?? [];
 
   return (
-    <Modal open={row !== null} onClose={onClose} title={row ? `Stock history — ${row.vendorSku}` : ''} width="max-w-2xl">
+    <Modal
+      open={row !== null}
+      onClose={onClose}
+      title={
+        row ? (
+          <>
+            Stock history — {row.vendorSku} <DbBadge obj="Inventory_Transactions" />
+          </>
+        ) : (
+          ''
+        )
+      }
+      width="max-w-2xl"
+    >
       {txns.loading ? (
         <SkeletonRows rows={4} cols={4} />
       ) : list.length === 0 ? (
@@ -110,7 +124,7 @@ export function VendorInventoryPage() {
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Inventory</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Inventory <DbBadge obj="Inventory" className="ml-2 align-middle" /> <DbBadge obj="Inventory_Transactions" className="ml-2 align-middle" /> <DbBadge obj="vw_low_stock_inventory" className="ml-2 align-middle" /> <DbBadge obj="sp_adjust_inventory" className="ml-2 align-middle" /> <DbBadge obj="trg_inventory_transaction_after_insert" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Stock levels across your listings. Adjustments are recorded in the transaction log.
         </p>
@@ -182,7 +196,17 @@ export function VendorInventoryPage() {
       <Modal
         open={adjusting !== null}
         onClose={() => setAdjusting(null)}
-        title={adjusting ? `Adjust stock — ${adjusting.vendorSku}` : ''}
+        title={
+          adjusting ? (
+            <>
+              Adjust stock — {adjusting.vendorSku} <DbBadge obj="sp_adjust_inventory" />{' '}
+              <DbBadge obj="trg_inventory_transaction_after_insert" />{' '}
+              <DbBadge obj="Inventory_Transactions" />
+            </>
+          ) : (
+            ''
+          )
+        }
         dirty={qtyChange.length > 0 || reason.length > 0}
         width="max-w-md"
         footer={

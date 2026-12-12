@@ -20,6 +20,7 @@ import { vendorRouter } from './routes/vendor.routes';
 import { adminRouter } from './routes/admin.routes';
 import { pingPools } from './config/database.config';
 import { errorHandlerMiddleware, notFoundHandler } from './middleware/error-handler.middleware';
+import { sqlTraceMiddleware } from './observability/sql-trace';
 
 export function createApp() {
   const app = express();
@@ -29,10 +30,11 @@ export function createApp() {
   app.use(
     cors({
       origin: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',').map((o) => o.trim()) : true,
-      exposedHeaders: ['Content-Disposition'],
+      exposedHeaders: ['Content-Disposition', 'X-PCKAL-SQL-Trace'],
     }),
   );
   app.use(express.json({ limit: '1mb' }));
+  app.use(sqlTraceMiddleware);
 
   app.get('/api/health', async (_req, res) => {
     const pools = await pingPools().catch(() => null);

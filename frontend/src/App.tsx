@@ -9,6 +9,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from './context/AuthContext';
 import { AppNavbar } from './components/layout/AppNavbar';
+import { SqlLogDrawer } from './components/layout/SqlLogDrawer';
 import { WorkspaceSwitcherBanner } from './components/layout/WorkspaceSwitcherBanner';
 import { ToastViewport } from './components/ui/Toast';
 import { LoginPage } from './pages/auth/LoginPage';
@@ -253,6 +254,7 @@ export default function App() {
           </Routes>
         </main>
         <ToastViewport />
+        <SqlLogDrawer />
       </div>
     </BrowserRouter>
   );

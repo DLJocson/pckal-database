@@ -6,6 +6,7 @@
 */
 
 import type { ApiErrorBody } from '../types/api.types';
+import type { CrudOp, SqlTraceEvent } from '../context/DebugContext';
 
 const TOKEN_KEY = 'pckal-token';
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
@@ -52,6 +53,86 @@ export function notifyCartChanged(): void {
   window.dispatchEvent(new Event(CART_CHANGED_EVENT));
 }
 
+/**
+ * SQL trace capture. The backend attaches an X-PCKAL-SQL-Trace header to every
+ * API response (real queries/procedures executed for that request). We forward
+ * it to DebugContext via a window event and keep a short-lived summary so the
+ * toast layer can show the executed/rejected SQL beside mutation toasts.
+ */
+export const SQL_TRACE_EVENT = 'pckal:sql-trace';
+
+export interface LastTrace {
+  method: string;
+  path: string;
+  status: number;
+  summary: string;
+  at: number;
+}
+
+let lastTrace: LastTrace | null = null;
+
+export function getLastTrace(): LastTrace | null {
+  return lastTrace && Date.now() - lastTrace.at < 10_000 ? lastTrace : null;
+}
+
+export function consumeLastTrace(): LastTrace | null {
+  const t = getLastTrace();
+  lastTrace = null;
+  return t;
+}
+
+function parseTraceHeader(raw: string): Partial<SqlTraceEvent>[] | null {
+  // The backend percent-encodes the JSON payload (non-Latin1 safe). Try the
+  // decoded form first, then the raw value as a fallback for plain JSON.
+  const candidates = [raw];
+  try {
+    candidates.unshift(decodeURIComponent(raw));
+  } catch {
+    // Raw value contains stray '%' — decode is impossible, try raw only.
+  }
+  for (const candidate of candidates) {
+    try {
+      const parsed: unknown = JSON.parse(candidate);
+      if (Array.isArray(parsed)) return parsed as Partial<SqlTraceEvent>[];
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return null;
+}
+
+function captureSqlTrace(res: Response, method: string, path: string): void {
+  const raw = res.headers.get('x-pckal-sql-trace');
+  if (!raw) return;
+  try {
+    const events = parseTraceHeader(raw);
+    if (!events || events.length === 0) return;
+    const normalized: SqlTraceEvent[] = events.map((e) => ({
+      crudOp: (e.crudOp ?? 'READ') as CrudOp,
+      sqlObject: e.sqlObject ?? 'unknown',
+      sqlStatement: e.sqlStatement ?? '',
+      message: e.message ?? '',
+    }));
+    window.dispatchEvent(
+      new CustomEvent(SQL_TRACE_EVENT, {
+        detail: { method, path, status: res.status, events: normalized },
+      }),
+    );
+    if (method !== 'GET') {
+      const last = normalized[normalized.length - 1];
+      lastTrace = {
+        method,
+        path,
+        status: res.status,
+        summary: `${last.crudOp} ${last.sqlObject}`,
+        at: Date.now(),
+      };
+    }
+  } catch {
+    // Malformed trace header — ignore; observability must never break requests.
+  }
+}
+
 type QueryValue = string | number | boolean | null | undefined;
 
 function buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -83,6 +164,7 @@ async function request<T>(
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
+  captureSqlTrace(res, method, path);
 
   if (res.status === 204) return undefined as T;
 
@@ -126,6 +208,7 @@ export async function downloadCsv(path: string, fallbackName: string): Promise<v
   const res = await fetch(buildUrl(path), {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
+  captureSqlTrace(res, 'GET', path);
   if (!res.ok) {
     const payload = (await res.json().catch(() => null)) as ApiErrorBody | null;
     throw new ApiError(

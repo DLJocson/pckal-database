@@ -28,6 +28,11 @@
         var root = document.documentElement;
         root.classList.toggle('dark', theme === 'dark');
         root.style.colorScheme = theme;
+        try {
+          if (localStorage.getItem('pckal-presentation-mode') === '1') {
+            root.classList.add('presentation-mode');
+          }
+        } catch (e) {}
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', theme === 'dark' ? '#000000' : '#F8F7FC');
       })();

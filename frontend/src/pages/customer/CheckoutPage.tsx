@@ -15,6 +15,7 @@ import { formatPHP, paymentMethodLabel } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { ApiError, notifyCartChanged } from '../../api/api-client';
 import type { CheckoutRequest, OrderSummaryDto, PaymentMethod } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 const PAYMENT_OPTIONS: { value: PaymentMethod; hint: string }[] = [
   { value: 'simulated_card', hint: 'Visa / Mastercard / debit — processed instantly' },
@@ -60,7 +61,7 @@ export function CheckoutPage() {
     return (
       <div className="pckal-view-enter max-w-lg mx-auto px-4 lg:px-6 py-16 text-center">
         <CheckCircle2 className="w-14 h-14 text-[var(--pckal-emerald-text)] mx-auto mb-4" />
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">Order placed</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">Order placed <DbBadge obj="Orders" className="ml-2 align-middle" /> <DbBadge obj="Payments" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-2">
           Order <span className="font-mono font-semibold text-[var(--pckal-text-primary)]">#{result.orderId}</span> was
           created across {result.vendorCount} vendor suborder(s).
@@ -87,7 +88,7 @@ export function CheckoutPage() {
       <Link to="/cart" className="inline-flex items-center gap-1.5 text-sm text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)] mb-4">
         <ArrowLeft className="w-4 h-4" /> Back to cart
       </Link>
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">Checkout</h1>
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">Checkout <DbBadge obj="sp_checkout_cart" className="ml-2 align-middle" /> <DbBadge obj="Orders" className="ml-2 align-middle" /></h1>
 
       {cart.loading ? (
         <SkeletonRows rows={5} cols={2} />

@@ -9,6 +9,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
+import { DebugProvider } from './context/DebugContext';
 import { ThemeProvider } from './context/ThemeContext';
 import './theme/tokens.css';
 import './theme/global.css';
@@ -17,7 +18,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <AuthProvider>
-        <App />
+        <DebugProvider>
+          <App />
+        </DebugProvider>
       </AuthProvider>
     </ThemeProvider>
   </StrictMode>,

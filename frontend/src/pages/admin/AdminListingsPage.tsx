@@ -16,6 +16,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import type { AdminListingDto } from '../../types/api.types';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 interface ListingForm {
   vendorSku: string;
@@ -107,7 +108,7 @@ export function AdminListingsPage() {
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Listings</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Listings <DbBadge obj="Vendor_Products" className="ml-2 align-middle" /> <DbBadge obj="Inventory" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Every vendor listing across the marketplace.</p>
       </div>
 
@@ -177,7 +178,18 @@ export function AdminListingsPage() {
       <Modal
         open={editing !== null && form !== null}
         onClose={() => { setEditing(null); setForm(null); }}
-        title={editing ? `Edit listing — ${editing.vendorSku}` : ''}
+        title={
+          editing ? (
+            <>
+              Edit listing — {editing.vendorSku} <DbBadge obj="Vendor_Products" />{' '}
+              <DbBadge obj="Inventory" />
+            </>
+          ) : (
+            <>
+              New listing <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
+            </>
+          )
+        }
         dirty={form?.vendorSku.length ? true : false}
         width="max-w-lg"
         footer={
@@ -228,7 +240,11 @@ export function AdminListingsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="Delete listing"
+        title={
+          <>
+            Delete listing <DbBadge obj="Vendor_Products" />
+          </>
+        }
         width="max-w-md"
         footer={
           <>

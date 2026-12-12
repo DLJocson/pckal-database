@@ -11,6 +11,7 @@ import { usersApi } from '../../api/api-endpoints';
 import { showToast } from '../../components/ui/Toast';
 import { ApiError } from '../../api/api-client';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 export function ProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -67,7 +68,7 @@ export function ProfilePage() {
 
   return (
     <div className="pckal-view-enter max-w-2xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">Profile</h1>
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">Profile <DbBadge obj="Users" className="ml-2 align-middle" /></h1>
       <div className="flex items-center gap-2 mb-5 text-xs text-[var(--pckal-text-muted)]">
         <span className="font-mono">@{user.username}</span>
         <StatusBadge status={user.status} />

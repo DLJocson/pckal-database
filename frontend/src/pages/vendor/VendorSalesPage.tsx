@@ -11,6 +11,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatPHP } from '../../api/dto-mappers';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { RatingStars } from '../../components/domain/RatingStars';
+import { DbBadge } from '../../components/ui/DbBadge';
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: ReactNode }) {
   return (
@@ -29,7 +30,7 @@ export function VendorSalesPage() {
   return (
     <div className="pckal-view-enter max-w-5xl mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Sales summary</h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Sales summary <DbBadge obj="vw_vendor_sales_summary" className="ml-2 align-middle" /> <DbBadge obj="fn_calculate_order_total" className="ml-2 align-middle" /></h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Completed suborders and succeeded payments only — figures update as orders complete.
         </p>
