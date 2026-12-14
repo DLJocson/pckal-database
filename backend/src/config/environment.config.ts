@@ -27,6 +27,7 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16),
   JWT_EXPIRES_IN: z.string().min(1).default('8h'),
   CORS_ORIGIN: z.string().optional(), // comma-separated allowlist; unset = reflect any origin
+  ENABLE_SQL_TRACE: z.enum(['true', 'false']).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -38,5 +39,11 @@ if (!parsed.success) {
   throw new Error(`Invalid environment configuration:\n${issues}`);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  SQL_TRACE_ENABLED:
+    parsed.data.ENABLE_SQL_TRACE !== undefined
+      ? parsed.data.ENABLE_SQL_TRACE === 'true'
+      : parsed.data.NODE_ENV !== 'production',
+};
 export type Env = typeof env;

@@ -49,6 +49,39 @@ describe('POST /api/auth/login', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('does not expose account status on wrong password for suspended users', async () => {
+    const res = await (await api()).post('/api/auth/login').send({
+      identifier: 'carlo_b',
+      password: 'wrong-password',
+    });
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+  });
+
+  it('rejects suspended user with 403 ACCOUNT_INACTIVE when password is valid', async () => {
+    const res = await (await api()).post('/api/auth/login').send({
+      identifier: 'carlo_b',
+      password: 'Pckal#Demo2026',
+    });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('ACCOUNT_INACTIVE');
+  });
+});
+
+describe('live account-status guard on existing JWTs', () => {
+  it('blocks /api/auth/me once an active user is suspended in DB', async () => {
+    const session = await loginAs('sofia_m');
+    const { adminPool } = await import('../src/config/database.config');
+    try {
+      await adminPool.query(`UPDATE Users SET account_status = 'suspended' WHERE username = 'sofia_m'`);
+      const res = await (await api()).get('/api/auth/me').set(auth(session.token));
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('ACCOUNT_INACTIVE');
+    } finally {
+      await adminPool.query(`UPDATE Users SET account_status = 'active' WHERE username = 'sofia_m'`);
+    }
+  });
 });
 
 describe('GET /api/auth/me', () => {

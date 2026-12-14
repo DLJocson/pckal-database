@@ -61,12 +61,6 @@ FROM (
     SELECT 'pckal_app_readwrite' AS role_name, 'SELECT' AS privilege_type, COUNT(*) AS found
       FROM information_schema.SCHEMA_PRIVILEGES
      WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='SELECT'
-    UNION ALL SELECT 'pckal_app_readwrite','INSERT', COUNT(*)
-      FROM information_schema.SCHEMA_PRIVILEGES
-     WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='INSERT'
-    UNION ALL SELECT 'pckal_app_readwrite','UPDATE', COUNT(*)
-      FROM information_schema.SCHEMA_PRIVILEGES
-     WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='UPDATE'
     UNION ALL SELECT 'pckal_vendor_mgr','SELECT', COUNT(*)
       FROM information_schema.SCHEMA_PRIVILEGES
      WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_vendor_mgr%' AND PRIVILEGE_TYPE='SELECT'
@@ -82,10 +76,30 @@ FROM (
 INSERT INTO security_results
 SELECT CONCAT('table_priv_', tp.check_name), IF(tp.found = 1, 'PASS', 'FAIL'), 'information_schema.TABLE_PRIVILEGES'
 FROM (
-    SELECT 'app_readwrite_delete_cart_items' AS check_name, COUNT(*) AS found
+    SELECT 'app_readwrite_update_users' AS check_name, COUNT(*) AS found
+      FROM information_schema.TABLE_PRIVILEGES
+     WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Users'
+       AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='UPDATE'
+    UNION ALL SELECT 'app_readwrite_insert_shopping_carts', COUNT(*)
+      FROM information_schema.TABLE_PRIVILEGES
+     WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Shopping_Carts'
+       AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='INSERT'
+    UNION ALL SELECT 'app_readwrite_insert_cart_items', COUNT(*)
+      FROM information_schema.TABLE_PRIVILEGES
+     WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Cart_Items'
+       AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='INSERT'
+    UNION ALL SELECT 'app_readwrite_delete_cart_items', COUNT(*)
       FROM information_schema.TABLE_PRIVILEGES
      WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Cart_Items'
        AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='DELETE'
+    UNION ALL SELECT 'app_readwrite_insert_reviews', COUNT(*)
+      FROM information_schema.TABLE_PRIVILEGES
+     WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Reviews'
+       AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='INSERT'
+    UNION ALL SELECT 'app_readwrite_update_reviews', COUNT(*)
+      FROM information_schema.TABLE_PRIVILEGES
+     WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Reviews'
+       AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='UPDATE'
     UNION ALL SELECT 'vendor_mgr_insert_vendor_products', COUNT(*)
       FROM information_schema.TABLE_PRIVILEGES
      WHERE TABLE_SCHEMA='pckal_db' AND TABLE_NAME='Vendor_Products'
@@ -139,9 +153,15 @@ FROM (
 INSERT INTO security_results
 SELECT CONCAT('deny_', d.check_name), IF(d.bad = 0, 'PASS', 'FAIL'), 'unexpected privilege present'
 FROM (
-    SELECT 'app_readwrite_schema_delete' AS check_name, COUNT(*) AS bad
+    SELECT 'app_readwrite_schema_writes' AS check_name, COUNT(*) AS bad
       FROM information_schema.SCHEMA_PRIVILEGES
-     WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readwrite%' AND PRIVILEGE_TYPE='DELETE'
+     WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readwrite%'
+       AND PRIVILEGE_TYPE IN ('INSERT','UPDATE','DELETE')
+    UNION ALL SELECT 'app_readwrite_protected_table_writes', COUNT(*)
+      FROM information_schema.TABLE_PRIVILEGES
+     WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readwrite%'
+       AND TABLE_NAME IN ('Orders','Payments','Inventory','User_Roles','Roles','Vendors','Products')
+       AND PRIVILEGE_TYPE IN ('INSERT','UPDATE','DELETE')
     UNION ALL SELECT 'readonly_schema_insert', COUNT(*)
       FROM information_schema.SCHEMA_PRIVILEGES
      WHERE TABLE_SCHEMA='pckal_db' AND GRANTEE LIKE '%pckal_app_readonly%' AND PRIVILEGE_TYPE IN ('INSERT','UPDATE','DELETE')

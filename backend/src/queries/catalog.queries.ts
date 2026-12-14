@@ -5,6 +5,49 @@
     Prerequisites: database/04_programmability/views/*; backend/src/config/database.config.ts readonly pool
 */
 
+const PRODUCT_FILTER_CTE = `
+  WITH RECURSIVE cat_tree AS (
+    SELECT category_id FROM Categories WHERE category_id = ?
+    UNION ALL
+    SELECT c.category_id FROM Categories c
+    JOIN cat_tree ct ON c.parent_category_id = ct.category_id
+  )`;
+
+const PRODUCT_FILTER_WHERE = `
+    WHERE (? IS NULL OR p.product_name LIKE CONCAT('%', ?, '%')
+        OR p.brand LIKE CONCAT('%', ?, '%')
+        OR p.model_number LIKE CONCAT('%', ?, '%')
+        OR p.variant LIKE CONCAT('%', ?, '%'))
+      AND (? IS NULL OR p.category_id IN (SELECT category_id FROM cat_tree))
+      AND (? IS NULL OR (? = 'cpu' AND cpu.product_id IS NOT NULL)
+        OR (? = 'gpu' AND gpu.product_id IS NOT NULL)
+        OR (? = 'other' AND cpu.product_id IS NULL AND gpu.product_id IS NULL))
+      AND (? IS NULL OR p.brand = ?)
+      AND ((? IS NULL AND ? IS NULL) OR EXISTS (
+            SELECT 1 FROM vw_vendor_listing_pricing vlp
+            WHERE vlp.product_id = p.product_id
+              AND vlp.listing_status = 'active'
+              AND vlp.vendor_status = 'active'
+              AND vlp.quantity_on_hand > 0
+              AND (? IS NULL OR vlp.effective_price >= ?)
+              AND (? IS NULL OR vlp.effective_price <= ?)))
+      AND (? IS NULL
+        OR (? = 'true' AND EXISTS (
+              SELECT 1 FROM vw_vendor_listing_pricing vlp2
+              WHERE vlp2.product_id = p.product_id
+                AND vlp2.listing_status = 'active'
+                AND vlp2.vendor_status = 'active'
+                AND vlp2.quantity_on_hand > 0))
+        OR (? = 'false' AND NOT EXISTS (
+              SELECT 1 FROM vw_vendor_listing_pricing vlp3
+              WHERE vlp3.product_id = p.product_id
+                AND vlp3.listing_status = 'active'
+                AND vlp3.vendor_status = 'active'
+                AND vlp3.quantity_on_hand > 0)))
+      AND (? IS NULL OR cpu.socket_type = ?)
+      AND (? IS NULL OR cpu.core_count >= ?)
+      AND (? IS NULL OR gpu.vram_capacity_gb >= ?)`;
+
 export const catalogQueries = {
   listCategories: `
     SELECT c.category_id, c.category_name, c.parent_category_id,
@@ -21,6 +64,7 @@ export const catalogQueries = {
     WHERE c.category_id = ?`,
 
   searchProducts: `
+    ${PRODUCT_FILTER_CTE}
     SELECT DISTINCT p.product_id, p.product_name, p.brand, p.model_number,
            p.variant, p.description AS product_description, p.category_id, c.category_name,
            pc.category_name AS parent_category_name,
@@ -33,37 +77,19 @@ export const catalogQueries = {
     LEFT JOIN Categories pc ON pc.category_id = c.parent_category_id
     LEFT JOIN CPU_Specifications cpu ON cpu.product_id = p.product_id
     LEFT JOIN GPU_Specifications gpu ON gpu.product_id = p.product_id
-    WHERE (? IS NULL OR p.product_name LIKE CONCAT('%', ?, '%')
-        OR p.brand LIKE CONCAT('%', ?, '%')
-        OR p.model_number LIKE CONCAT('%', ?, '%')
-        OR p.variant LIKE CONCAT('%', ?, '%'))
-      AND (? IS NULL OR p.category_id = ?)
-      AND (? IS NULL OR (? = 'cpu' AND cpu.product_id IS NOT NULL)
-        OR (? = 'gpu' AND gpu.product_id IS NOT NULL)
-        OR (? = 'other' AND cpu.product_id IS NULL AND gpu.product_id IS NULL))
-      AND (? IS NULL OR p.brand = ?)
-      AND (? IS NULL OR EXISTS (
-            SELECT 1 FROM vw_vendor_listing_pricing vlp
-            WHERE vlp.product_id = p.product_id
-              AND vlp.listing_status = 'active'
-              AND vlp.vendor_status = 'active'
-              AND vlp.quantity_on_hand > 0
-              AND vlp.effective_price BETWEEN ? AND ?))
-      AND (? IS NULL
-        OR (? = 'true' AND EXISTS (
-              SELECT 1 FROM vw_vendor_listing_pricing vlp2
-              WHERE vlp2.product_id = p.product_id
-                AND vlp2.listing_status = 'active'
-                AND vlp2.vendor_status = 'active'
-                AND vlp2.quantity_on_hand > 0))
-        OR (? = 'false' AND NOT EXISTS (
-              SELECT 1 FROM vw_vendor_listing_pricing vlp3
-              WHERE vlp3.product_id = p.product_id
-                AND vlp3.listing_status = 'active'
-                AND vlp3.vendor_status = 'active'
-                AND vlp3.quantity_on_hand > 0)))
-    ORDER BY p.product_name
+    ${PRODUCT_FILTER_WHERE}
+    ORDER BY p.product_name, p.product_id
     LIMIT ? OFFSET ?`,
+
+  countProducts: `
+    ${PRODUCT_FILTER_CTE}
+    SELECT COUNT(DISTINCT p.product_id) AS total
+    FROM Products p
+    JOIN Categories c ON c.category_id = p.category_id
+    LEFT JOIN Categories pc ON pc.category_id = c.parent_category_id
+    LEFT JOIN CPU_Specifications cpu ON cpu.product_id = p.product_id
+    LEFT JOIN GPU_Specifications gpu ON gpu.product_id = p.product_id
+    ${PRODUCT_FILTER_WHERE}`,
 
   productById: `
     SELECT p.product_id, p.product_name, p.brand, p.model_number, p.variant,
@@ -92,14 +118,17 @@ export const catalogQueries = {
 
   offersForProduct: `
     SELECT vlp.vendor_product_id, vlp.vendor_id, vlp.vendor_name, vlp.vendor_status,
-           vlp.product_id, vlp.product_name, vlp.brand, vlp.seller_sku,
+           vlp.product_id, vlp.product_name, vlp.brand, p.model_number, vlp.seller_sku,
            vlp.listing_status, vlp.quantity_on_hand,
            COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold,
            vlp.regular_price, vlp.effective_price, vlp.discount_per_unit,
            vlp.promotion_id, vlp.discount_type, vlp.discount_value,
-           vlp.promo_start_date, vlp.promo_end_date
+           vlp.promo_start_date, vlp.promo_end_date,
+           vr.avg_seller_rating, vr.seller_rating_count
     FROM vw_vendor_listing_pricing vlp
+    JOIN Products p ON p.product_id = vlp.product_id
     LEFT JOIN Inventory inv ON inv.vendor_product_id = vlp.vendor_product_id
+    LEFT JOIN vw_vendor_ratings vr ON vr.vendor_id = vlp.vendor_id
     WHERE vlp.product_id = ?
       AND vlp.listing_status = 'active'
       AND vlp.vendor_status = 'active'
@@ -116,13 +145,15 @@ export const catalogQueries = {
 
   compareProducts: `
     SELECT p.product_id, p.product_name, p.brand, p.model_number, p.variant,
-           p.description AS product_description, c.category_name,
+           p.description AS product_description, p.category_id, c.category_name,
+           pc.category_name AS parent_category_name,
            cpu.socket_type, cpu.core_count, cpu.thread_count, cpu.base_clock_ghz,
            cpu.boost_clock_ghz, cpu.tdp_watts AS cpu_tdp_watts,
            gpu.chipset AS gpu_chipset, gpu.vram_capacity_gb, gpu.memory_type AS gpu_memory_type,
            gpu.interface AS gpu_interface, gpu.tdp_watts AS gpu_tdp_watts
     FROM Products p
     JOIN Categories c ON c.category_id = p.category_id
+    LEFT JOIN Categories pc ON pc.category_id = c.parent_category_id
     LEFT JOIN CPU_Specifications cpu ON cpu.product_id = p.product_id
     LEFT JOIN GPU_Specifications gpu ON gpu.product_id = p.product_id
     WHERE p.product_id IN (?)
@@ -165,10 +196,12 @@ export const catalogQueries = {
            COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold,
            vlp.regular_price, vlp.effective_price, vlp.discount_per_unit,
            vlp.promotion_id, vlp.discount_type, vlp.discount_value,
-           vlp.promo_start_date, vlp.promo_end_date
+           vlp.promo_start_date, vlp.promo_end_date,
+           vr.avg_seller_rating, vr.seller_rating_count
     FROM vw_vendor_listing_pricing vlp
     JOIN Products p ON p.product_id = vlp.product_id
     LEFT JOIN Inventory inv ON inv.vendor_product_id = vlp.vendor_product_id
+    LEFT JOIN vw_vendor_ratings vr ON vr.vendor_id = vlp.vendor_id
     WHERE vlp.vendor_id = ?
       AND vlp.vendor_status = 'active'
       AND vlp.listing_status = 'active'

@@ -55,6 +55,47 @@ describe('vendor listings', () => {
       .send({ price: 1 });
     expect([403, 404]).toContain(res.status);
   });
+
+  it('returns 403 when trying to delete another vendor\'s referenced listing', async () => {
+    const session = await loginAs('pixelforge_rina');
+    const res = await (await api())
+      .delete('/api/vendor/listings/8')
+      .set(auth(session.token));
+    expect(res.status).toBe(403);
+  });
+
+  it('reconciles listing stock creation and updates through Inventory_Transactions', async () => {
+    const session = await loginAs('pixelforge_rina');
+    const h = auth(session.token);
+    const created = await (await api()).post('/api/vendor/listings').set(h).send({
+      productId: 26,
+      vendorSku: 'PF-ITEST-B580',
+      price: 14900,
+      quantityOnHand: 4,
+      lowStockThreshold: 2,
+    });
+    expect(created.status).toBe(201);
+    const vpId = Number(created.body.vendorProductId);
+
+    try {
+      const updated = await (await api())
+        .patch(`/api/vendor/listings/${vpId}`)
+        .set(h)
+        .send({ quantityOnHand: 7 });
+      expect(updated.status).toBe(200);
+      expect(updated.body.quantityOnHand).toBe(7);
+
+      const txns = await (await api()).get(`/api/vendor/inventory/${vpId}/transactions`).set(h);
+      expect(txns.status).toBe(200);
+      expect(txns.body.length).toBe(2);
+      expect(txns.body[0].balanceAfter).toBe(7);
+      expect(txns.body[1].balanceAfter).toBe(4);
+    } finally {
+      const { adminPool } = await import('../src/config/database.config');
+      await adminPool.query(`DELETE FROM Inventory_Transactions WHERE vendor_product_id = ?`, [vpId]);
+      await adminPool.query(`DELETE FROM Vendor_Products WHERE vendor_product_id = ?`, [vpId]);
+    }
+  });
 });
 
 describe('inventory adjustments', () => {
@@ -92,6 +133,8 @@ describe('inventory adjustments', () => {
       .set(h)
       .send({ transactionType: 'restock', quantityChange: 2, reason: 'integration restock' });
     expect(res.status).toBe(200);
+    expect(res.body.vendorProductId).toBe(1);
+    expect(res.body.quantityOnHand).toBe(beforeQty + 2);
 
     const after = await (await api()).get('/api/vendor/inventory').set(h);
     const rowAfter = after.body.find((r: { vendor_product_id?: number; vendorProductId?: number }) =>
@@ -105,6 +148,7 @@ describe('inventory adjustments', () => {
     expect(txns.status).toBe(200);
     expect(txns.body[0].transactionType).toBe('restock');
     expect(txns.body[0].quantityChange).toBe(2);
+    expect(txns.body[0].balanceAfter).toBe(beforeQty + 2);
   });
 });
 
@@ -201,10 +245,27 @@ describe('vendor order fulfillment', () => {
       `UPDATE Shipments SET shipment_status = 'packed', carrier_name = NULL, tracking_number = NULL, shipped_at = NULL, delivered_at = NULL WHERE shipment_id = 15`,
     );
   });
+
+  it('rejects cancelling an already-shipped suborder (400) and exposes orderId/customerName', async () => {
+    const session = await loginAs('pixelforge_rina');
+    const h = auth(session.token);
+    const orders = await (await api()).get('/api/vendor/orders').set(h);
+    expect(orders.status).toBe(200);
+    const shippedVo = orders.body.find((o: { status: string }) => o.status === 'shipped');
+    expect(shippedVo).toBeTruthy();
+    expect(shippedVo.orderId).toBeGreaterThan(0);
+    expect(typeof shippedVo.customerName).toBe('string');
+
+    const res = await (await api())
+      .post(`/api/vendor/orders/${shippedVo.vendorOrderId}/status`)
+      .set(h)
+      .send({ status: 'cancelled' });
+    expect(res.status).toBe(400);
+  });
 });
 
 describe('vendor dashboard', () => {
-  it('returns sales summary with ratings and low-stock counts', async () => {
+  it('returns sales summary with ratings, low-stock counts, and monthly/product breakdowns', async () => {
     const session = await loginAs('pixelforge_rina');
     const res = await (await api()).get('/api/vendor/sales-summary').set(auth(session.token));
     expect(res.status).toBe(200);
@@ -212,5 +273,9 @@ describe('vendor dashboard', () => {
     expect(res.body).toHaveProperty('netSales');
     expect(res.body).toHaveProperty('lowStockCount');
     expect(res.body).toHaveProperty('outOfStockCount');
+    expect(Array.isArray(res.body.monthlySales)).toBe(true);
+    expect(res.body.monthlySales.length).toBeGreaterThan(0);
+    expect(Array.isArray(res.body.salesByProduct)).toBe(true);
+    expect(res.body.salesByProduct.length).toBeGreaterThan(0);
   });
 });

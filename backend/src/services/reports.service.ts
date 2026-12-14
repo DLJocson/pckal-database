@@ -13,10 +13,16 @@ import { HttpError } from '../middleware/authentication.middleware';
 
 const REPORT_NAMES = new Set<string>(Object.keys(reportQueries));
 
-function toCsvValue(value: unknown): string {
+export function toCsvValue(value: unknown): string {
   if (value === null || value === undefined) return '';
   if (value instanceof Date) return value.toISOString();
-  const s = String(value);
+  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  let s = String(value);
+  // Neutralize spreadsheet formula injection (=, +, -, @, TAB, CR) when the cell
+  // is not a genuine finite negative number.
+  if (/^[=+\-@\t\r]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }

@@ -101,16 +101,60 @@ describe('GET /api/products', () => {
       expect(inIds.has(p.id)).toBe(false);
     }
   });
+
+  it('supports maxPrice-only filter and rejects minPrice > maxPrice', async () => {
+    const res = await (await api()).get('/api/products?maxPrice=15000&limit=50');
+    expect(res.status).toBe(200);
+    expect(res.body.items.length).toBeGreaterThan(0);
+    for (const p of res.body.items) {
+      expect(p.offers.some((o: { effectivePrice: number }) => o.effectivePrice <= 15000)).toBe(true);
+    }
+
+    const bad = await (await api()).get('/api/products?minPrice=20000&maxPrice=5000');
+    expect(bad.status).toBe(400);
+  });
+
+  it('filters hierarchically when selecting a parent category (e.g. PC Components)', async () => {
+    const res = await (await api()).get('/api/products?categoryId=1&limit=100');
+    expect(res.status).toBe(200);
+    expect(res.body.items.length).toBeGreaterThanOrEqual(20);
+    expect(res.body.items.some((p: { type: string }) => p.type === 'cpu')).toBe(true);
+    expect(res.body.items.some((p: { type: string }) => p.type === 'gpu')).toBe(true);
+  });
+
+  it('supports CPU socketType, minCores, and GPU minVramGb filters plus authoritative total', async () => {
+    const paged = await (await api()).get('/api/products?limit=5&offset=0');
+    expect(paged.status).toBe(200);
+    expect(paged.body.items.length).toBe(5);
+    expect(paged.body.total).toBeGreaterThanOrEqual(50);
+
+    const am5 = await (await api()).get('/api/products?type=cpu&socketType=AM5&minCores=12&limit=50');
+    expect(am5.status).toBe(200);
+    expect(am5.body.items.length).toBeGreaterThan(0);
+    for (const p of am5.body.items) {
+      expect(p.cpu.socketType).toBe('AM5');
+      expect(p.cpu.coreCount).toBeGreaterThanOrEqual(12);
+    }
+
+    const highVram = await (await api()).get('/api/products?type=gpu&minVramGb=16&limit=50');
+    expect(highVram.status).toBe(200);
+    expect(highVram.body.items.length).toBeGreaterThan(0);
+    for (const p of highVram.body.items) {
+      expect(p.gpu.vramCapacityGb).toBeGreaterThanOrEqual(16);
+    }
+  });
 });
 
 describe('GET /api/products/compare', () => {
-  it('returns side-by-side specs for multiple products', async () => {
+  it('returns side-by-side specs with categoryId and parentCategoryName', async () => {
     const list = await (await api()).get('/api/products?type=cpu&limit=2');
     const ids = list.body.items.map((p: { id: number }) => p.id).join(',');
     const res = await (await api()).get(`/api/products/compare?ids=${ids}`);
     expect(res.status).toBe(200);
     expect(res.body.length).toBe(2);
     expect(res.body[0].cpu).toBeTruthy();
+    expect(res.body[0].categoryId).toBeGreaterThan(0);
+    expect(res.body[0].parentCategoryName).toBe('PC Components');
   });
 
   it('404s when a product id does not exist', async () => {
@@ -137,12 +181,13 @@ describe('GET /api/products/:id', () => {
 });
 
 describe('GET /api/products/:id/offers and /reviews', () => {
-  it('returns offers array for a product', async () => {
-    const list = await (await api()).get('/api/products?limit=1');
-    const id = list.body.items[0].id;
-    const res = await (await api()).get(`/api/products/${id}/offers`);
+  it('returns offers array with vendorRating metadata for a product', async () => {
+    const res = await (await api()).get('/api/products/1/offers');
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body[0]).toHaveProperty('vendorRating');
+    expect(typeof res.body[0].vendorRating.count).toBe('number');
   });
 
   it('returns reviews array for a product', async () => {

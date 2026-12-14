@@ -6,7 +6,7 @@
 */
 
 import type { RowDataPacket } from 'mysql2';
-import { readonlyPool } from '../config/database.config';
+import { appPool, readonlyPool } from '../config/database.config';
 import { ordersQueries } from '../queries/orders.queries';
 import {
   mapOrderItem,
@@ -74,16 +74,18 @@ export async function getOrder(userId: number, orderId: number): Promise<OrderDt
   const [voRows] = await readonlyPool.query<VendorOrderRow[]>(ordersQueries.vendorOrdersForOrder, [orderId]);
   const voIds = voRows.map((r) => Number(r.vendor_order_id));
 
-  const [itemResult, shipmentResult] = await Promise.all([
+  const [itemResult, shipmentResult, totalResult] = await Promise.all([
     voIds.length
       ? readonlyPool.query<OrderItemRow[]>(ordersQueries.itemsForVendorOrders, [voIds])
       : Promise.resolve<[OrderItemRow[], unknown]>([[], null]),
     voIds.length
       ? readonlyPool.query<ShipmentRow[]>(ordersQueries.shipmentsForVendorOrders, [voIds])
       : Promise.resolve<[ShipmentRow[], unknown]>([[], null]),
+    appPool.query<RowDataPacket[]>(ordersQueries.orderTotal, [orderId]),
   ]);
   const items = itemResult[0];
   const shipments = shipmentResult[0];
+  const fnGrandTotal = Number(totalResult[0]?.[0]?.total ?? 0);
 
   const shipmentByVo = new Map(shipments.map((s) => [Number(s.vendor_order_id), s]));
   const itemsByVo = new Map<number, ReturnType<typeof mapOrderItem>[]>();
@@ -131,11 +133,6 @@ export async function getOrder(userId: number, orderId: number): Promise<OrderDt
     return dto;
   });
 
-  const grandTotal = vendorOrders.reduce(
-    (sum, vo) => sum + vo.items.reduce((s, i) => s + i.lineTotal, 0),
-    0,
-  );
-
   const overallStatus: OverallStatus = deriveOverallStatus(
     order.order_status,
     vendorOrders.map((vo) => vo.status),
@@ -149,7 +146,7 @@ export async function getOrder(userId: number, orderId: number): Promise<OrderDt
     orderDate: new Date(order.order_date).toISOString(),
     completionDate: order.completion_date == null ? null : new Date(order.completion_date).toISOString(),
     payment: paymentOf(order),
-    grandTotal: Math.round(grandTotal * 100) / 100,
+    grandTotal: Math.round(fnGrandTotal * 100) / 100,
     vendorOrders,
   };
 }

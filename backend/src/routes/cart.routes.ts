@@ -7,16 +7,16 @@
 
 import { Router } from 'express';
 import { addItem, getCart, removeItem, updateItem } from '../services/cart.service';
-import { authenticate, requireAuth } from '../middleware/authentication.middleware';
+import { authenticate, requireAuth, requireActiveRole } from '../middleware/authentication.middleware';
 import { validate } from '../middleware/validation.middleware';
-import { addCartItemSchema, updateCartItemSchema, idParamSchema } from '../types/dto.types';
+import { addCartItemSchema, updateCartItemSchema } from '../types/dto.types';
 import { z } from 'zod';
 
 const cartItemParamSchema = z.object({ id: z.coerce.number().int().positive() });
 
 export const cartRouter = Router();
 
-cartRouter.use(authenticate, requireAuth);
+cartRouter.use(authenticate, requireAuth, requireActiveRole('customer'));
 
 cartRouter.get('/', async (req, res, next) => {
   try {

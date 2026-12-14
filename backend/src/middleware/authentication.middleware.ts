@@ -7,8 +7,23 @@
 
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import type { RowDataPacket } from 'mysql2';
 import { env } from '../config/environment.config';
+import { readonlyPool } from '../config/database.config';
 import type { AuthPrincipal, JwtPayload, RoleName } from '../types/auth.types';
+
+interface LiveUserRow extends RowDataPacket {
+  account_status: string;
+}
+
+interface LiveRoleRow extends RowDataPacket {
+  role_name: RoleName;
+}
+
+interface LiveVendorRow extends RowDataPacket {
+  vendor_id: number;
+  account_status: string;
+}
 
 export class HttpError extends Error {
   statusCode: number;
@@ -31,18 +46,74 @@ export function verifyToken(token: string): JwtPayload {
   return jwt.verify(token, env.JWT_SECRET) as unknown as JwtPayload;
 }
 
-export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+export async function authenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) {
     next(new HttpError(401, 'UNAUTHENTICATED', 'Missing or malformed Authorization header.'));
     return;
   }
+
+  let payload: JwtPayload;
   try {
-    const payload = verifyToken(header.slice(7));
-    req.user = payload as AuthPrincipal;
-    next();
+    payload = verifyToken(header.slice(7));
   } catch {
     next(new HttpError(401, 'UNAUTHENTICATED', 'Invalid or expired session token.'));
+    return;
+  }
+
+  try {
+    const [userRows] = await readonlyPool.query<LiveUserRow[]>(
+      `SELECT account_status FROM Users WHERE user_id = ? LIMIT 1`,
+      [payload.sub],
+    );
+    const liveUser = userRows[0];
+    if (!liveUser) {
+      next(new HttpError(401, 'UNAUTHENTICATED', 'User account no longer exists.'));
+      return;
+    }
+    if (liveUser.account_status !== 'active') {
+      next(new HttpError(403, 'ACCOUNT_INACTIVE', 'This account is not active.'));
+      return;
+    }
+
+    const [roleRows] = await readonlyPool.query<LiveRoleRow[]>(
+      `SELECT r.role_name
+         FROM User_Roles ur
+         JOIN Roles r ON r.role_id = ur.role_id
+        WHERE ur.user_id = ?
+        ORDER BY r.role_name`,
+      [payload.sub],
+    );
+    const liveRoles = roleRows.map((r) => r.role_name);
+    if (!liveRoles.includes(payload.activeRole)) {
+      next(new HttpError(403, 'FORBIDDEN', 'Role assignment changed; re-authenticate or switch context.'));
+      return;
+    }
+
+    let vendorId: number | null = null;
+    if (payload.activeRole === 'vendor') {
+      const [vendorRows] = await readonlyPool.query<LiveVendorRow[]>(
+        `SELECT vendor_id, account_status FROM Vendors WHERE user_id = ? LIMIT 1`,
+        [payload.sub],
+      );
+      const liveVendor = vendorRows[0];
+      if (!liveVendor || liveVendor.account_status !== 'active') {
+        next(new HttpError(403, 'VENDOR_INACTIVE', 'Linked vendor storefront is missing or not active.'));
+        return;
+      }
+      vendorId = liveVendor.vendor_id;
+    } else {
+      vendorId = payload.vendorId ?? null;
+    }
+
+    req.user = {
+      ...payload,
+      roles: liveRoles,
+      vendorId,
+    } as AuthPrincipal;
+    next();
+  } catch (err) {
+    next(err);
   }
 }
 

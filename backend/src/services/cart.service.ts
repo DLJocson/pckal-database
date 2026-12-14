@@ -6,6 +6,7 @@
 */
 
 import type { RowDataPacket, ResultSetHeader } from 'mysql2';
+import type { Pool, PoolConnection } from 'mysql2/promise';
 import { appPool } from '../config/database.config';
 import { cartQueries } from '../queries/cart.queries';
 import { mapCartItem, type CartItemRow } from '../mappers/database-dto.mapper';
@@ -24,6 +25,7 @@ interface CartItemLookup extends RowDataPacket {
   vendor_product_id: number;
   quantity: number;
   cart_user_id: number;
+  cart_status?: string;
 }
 
 interface ListingRow extends RowDataPacket {
@@ -36,11 +38,20 @@ interface ListingRow extends RowDataPacket {
   quantity_on_hand: number;
 }
 
-async function getOrCreateCart(userId: number, conn = appPool): Promise<CartRow> {
+async function getOrCreateCart(userId: number, conn: Pool | PoolConnection = appPool): Promise<CartRow> {
   const [rows] = await conn.query<CartRow[]>(cartQueries.findActiveCart, [userId]);
   if (rows[0]) return rows[0];
-  const [result] = await conn.query<ResultSetHeader>(cartQueries.createActiveCart, [userId]);
-  return { cart_id: result.insertId, user_id: userId, cart_status: 'active' } as CartRow;
+  try {
+    const [result] = await conn.query<ResultSetHeader>(cartQueries.createActiveCart, [userId]);
+    return { cart_id: result.insertId, user_id: userId, cart_status: 'active' } as CartRow;
+  } catch (err) {
+    const mysqlErr = err as { errno?: number };
+    if (mysqlErr?.errno === 1062) {
+      const [retryRows] = await conn.query<CartRow[]>(cartQueries.findActiveCart, [userId]);
+      if (retryRows[0]) return retryRows[0];
+    }
+    throw err;
+  }
 }
 
 export async function getCart(userId: number): Promise<CartDto> {
@@ -68,35 +79,54 @@ export async function getCart(userId: number): Promise<CartDto> {
 }
 
 export async function addItem(userId: number, vendorProductId: number, quantity: number): Promise<CartDto> {
-  const [listingRows] = await appPool.query<ListingRow[]>(cartQueries.listingForCart, [vendorProductId]);
-  const listing = listingRows[0];
-  if (!listing) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
-  if (listing.listing_status !== 'active' || listing.vendor_status !== 'active') {
-    throw new HttpError(400, 'LISTING_UNAVAILABLE', 'This listing is not available for purchase.');
-  }
-  if (listing.quantity_on_hand < quantity) {
-    throw new HttpError(400, 'INSUFFICIENT_STOCK', `Only ${listing.quantity_on_hand} unit(s) available.`);
-  }
-
-  const cart = await getOrCreateCart(userId);
-  const [existing] = await appPool.query<RowDataPacket[]>(cartQueries.findCartItemByListing, [
-    cart.cart_id,
-    vendorProductId,
-  ]);
-  if (existing[0]) {
-    const newQty = Number(existing[0].quantity) + quantity;
-    if (newQty > listing.quantity_on_hand) {
+  const conn = await appPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [listingRows] = await conn.query<ListingRow[]>(
+      `${cartQueries.listingForCart} FOR UPDATE`,
+      [vendorProductId],
+    );
+    const listing = listingRows[0];
+    if (!listing) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
+    if (listing.listing_status !== 'active' || listing.vendor_status !== 'active') {
+      throw new HttpError(400, 'LISTING_UNAVAILABLE', 'This listing is not available for purchase.');
+    }
+    if (listing.quantity_on_hand < quantity) {
       throw new HttpError(400, 'INSUFFICIENT_STOCK', `Only ${listing.quantity_on_hand} unit(s) available.`);
     }
-    await appPool.query(cartQueries.updateCartItemQty, [newQty, existing[0].cart_item_id]);
-  } else {
-    await appPool.query(cartQueries.insertCartItem, [cart.cart_id, vendorProductId, quantity]);
+
+    const cart = await getOrCreateCart(userId, conn);
+    const [existing] = await conn.query<RowDataPacket[]>(
+      `${cartQueries.findCartItemByListing} FOR UPDATE`,
+      [cart.cart_id, vendorProductId],
+    );
+    if (existing[0]) {
+      const newQty = Number(existing[0].quantity) + quantity;
+      if (newQty > listing.quantity_on_hand) {
+        throw new HttpError(400, 'INSUFFICIENT_STOCK', `Only ${listing.quantity_on_hand} unit(s) available.`);
+      }
+      await conn.query(cartQueries.updateCartItemQty, [newQty, existing[0].cart_item_id]);
+    } else {
+      await conn.query(cartQueries.insertCartItem, [cart.cart_id, vendorProductId, quantity]);
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
   }
   return getCart(userId);
 }
 
-async function getOwnedCartItem(cartItemId: number, userId: number): Promise<CartItemLookup> {
-  const [rows] = await appPool.query<CartItemLookup[]>(cartQueries.findCartItem, [cartItemId]);
+async function getOwnedCartItem(
+  cartItemId: number,
+  userId: number,
+  conn: Pool | PoolConnection = appPool,
+  forUpdate = false,
+): Promise<CartItemLookup> {
+  const sql = forUpdate ? `${cartQueries.findCartItem} FOR UPDATE` : cartQueries.findCartItem;
+  const [rows] = await conn.query<CartItemLookup[]>(sql, [cartItemId]);
   const item = rows[0];
   if (!item) throw new HttpError(404, 'NOT_FOUND', 'Cart item not found.');
   if (item.cart_user_id !== userId) throw new HttpError(403, 'FORBIDDEN', 'Cart item belongs to another user.');
@@ -104,13 +134,30 @@ async function getOwnedCartItem(cartItemId: number, userId: number): Promise<Car
 }
 
 export async function updateItem(userId: number, cartItemId: number, quantity: number): Promise<CartDto> {
-  const item = await getOwnedCartItem(cartItemId, userId);
-  const [listingRows] = await appPool.query<ListingRow[]>(cartQueries.listingForCart, [item.vendor_product_id]);
-  const listing = listingRows[0];
-  if (listing && listing.quantity_on_hand < quantity) {
-    throw new HttpError(400, 'INSUFFICIENT_STOCK', `Only ${listing.quantity_on_hand} unit(s) available.`);
+  const conn = await appPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const item = await getOwnedCartItem(cartItemId, userId, conn, true);
+    const [listingRows] = await conn.query<ListingRow[]>(
+      `${cartQueries.listingForCart} FOR UPDATE`,
+      [item.vendor_product_id],
+    );
+    const listing = listingRows[0];
+    if (!listing) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
+    if (listing.listing_status !== 'active' || listing.vendor_status !== 'active') {
+      throw new HttpError(400, 'LISTING_UNAVAILABLE', 'This listing is not available for purchase.');
+    }
+    if (listing.quantity_on_hand < quantity) {
+      throw new HttpError(400, 'INSUFFICIENT_STOCK', `Only ${listing.quantity_on_hand} unit(s) available.`);
+    }
+    await conn.query(cartQueries.updateCartItemQty, [quantity, cartItemId]);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
   }
-  await appPool.query(cartQueries.updateCartItemQty, [quantity, cartItemId]);
   return getCart(userId);
 }
 

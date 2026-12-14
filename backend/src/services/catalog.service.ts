@@ -61,14 +61,17 @@ async function offersForProducts(productIds: number[]): Promise<Map<number, Offe
   if (productIds.length === 0) return map;
   const [rows] = await readonlyPool.query<OfferRow[]>(
     `SELECT vlp.vendor_product_id, vlp.vendor_id, vlp.vendor_name, vlp.vendor_status,
-            vlp.product_id, vlp.product_name, vlp.brand, vlp.seller_sku,
+            vlp.product_id, vlp.product_name, vlp.brand, p.model_number, vlp.seller_sku,
             vlp.listing_status, vlp.quantity_on_hand,
             COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold,
             vlp.regular_price, vlp.effective_price, vlp.discount_per_unit,
             vlp.promotion_id, vlp.discount_type, vlp.discount_value,
-            vlp.promo_start_date, vlp.promo_end_date
+            vlp.promo_start_date, vlp.promo_end_date,
+            vr.avg_seller_rating, vr.seller_rating_count
        FROM vw_vendor_listing_pricing vlp
+       JOIN Products p ON p.product_id = vlp.product_id
        LEFT JOIN Inventory inv ON inv.vendor_product_id = vlp.vendor_product_id
+       LEFT JOIN vw_vendor_ratings vr ON vr.vendor_id = vlp.vendor_id
       WHERE vlp.product_id IN (?)
         AND vlp.listing_status = 'active'
         AND vlp.vendor_status = 'active'
@@ -87,22 +90,37 @@ async function offersForProducts(productIds: number[]): Promise<Map<number, Offe
 
 export async function searchProducts(query: ProductQuery): Promise<{ items: ProductDto[]; total: number }> {
   const q = query.q?.trim() || null;
-  const [rows] = await readonlyPool.query<ProductCatalogRow[]>(catalogQueries.searchProducts, [
+  const brand = query.brand?.trim() || null;
+  const socketType = query.socketType?.trim() || null;
+  const minPrice = query.minPrice ?? null;
+  const maxPrice = query.maxPrice ?? null;
+  const filterParams = [
+    query.categoryId ?? null,
     q, q, q, q, q,
-    query.categoryId ?? null, query.categoryId ?? null,
+    query.categoryId ?? null,
     query.type ?? null, query.type, query.type, query.type,
-    query.brand ?? null, query.brand ?? null,
-    query.minPrice ?? null, query.minPrice ?? query.maxPrice ?? 0, query.maxPrice ?? 999999999,
+    brand, brand,
+    minPrice, maxPrice, minPrice, minPrice, maxPrice, maxPrice,
     query.inStock ?? null, query.inStock ?? 'true', query.inStock ?? 'false',
-    query.limit, query.offset,
+    socketType, socketType,
+    query.minCores ?? null, query.minCores ?? null,
+    query.minVramGb ?? null, query.minVramGb ?? null,
+  ];
+
+  const [[rows], [countRows]] = await Promise.all([
+    readonlyPool.query<ProductCatalogRow[]>(catalogQueries.searchProducts, [
+      ...filterParams,
+      query.limit,
+      query.offset,
+    ]),
+    readonlyPool.query<RowDataPacket[]>(catalogQueries.countProducts, filterParams),
   ]);
   const ids = rows.map((r) => r.product_id);
   const [ratings, offers] = await Promise.all([ratingsFor(ids), offersForProducts(ids)]);
   const items = rows.map((r) =>
     mapProduct(r, ratings.get(r.product_id) ?? { average: null, reviewCount: 0 }, offers.get(r.product_id) ?? []),
   );
-  // Approximate total via a count query reusing the same filters is costly; report page size honestly.
-  const total = items.length < query.limit ? query.offset + items.length : query.offset + items.length + 1;
+  const total = Number(countRows[0]?.total ?? items.length);
   return { items, total };
 }
 
@@ -125,8 +143,10 @@ export async function getProduct(id: number): Promise<ProductDto> {
 }
 
 export async function compareProducts(query: CompareQuery): Promise<ProductDto[]> {
-  const ids = query.ids.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0);
+  const rawIds = query.ids.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0);
+  const ids = [...new Set(rawIds)];
   if (ids.length === 0) throw new HttpError(400, 'VALIDATION', 'ids must contain at least one product id.');
+  if (ids.length > 10) throw new HttpError(400, 'VALIDATION', 'Cannot compare more than 10 products at once.');
   const [rows] = await readonlyPool.query<ProductCatalogRow[]>(catalogQueries.compareProducts, [ids]);
   const found = new Set(rows.map((r) => r.product_id));
   const missing = ids.filter((i) => !found.has(i));

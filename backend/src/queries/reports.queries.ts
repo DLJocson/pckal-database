@@ -39,7 +39,7 @@ export const reportQueries: Record<string, string> = {
   'vendor-ratings': `
     SELECT vendor_name, vendor_status, seller_rating_count, avg_seller_rating
     FROM vw_vendor_ratings
-    ORDER BY avg_seller_rating DESC`,
+    ORDER BY avg_seller_rating DESC, seller_rating_count DESC, vendor_name ASC`,
 
   'multi-vendor-orders': `
     SELECT o.order_id, o.user_id, u.full_name AS customer_name, o.order_status,
@@ -60,7 +60,13 @@ export const reportQueries: Record<string, string> = {
     SELECT u.user_id, u.username, u.full_name, u.email, u.account_status,
            u.created_at
     FROM Users u
-    WHERE NOT EXISTS (
+    WHERE EXISTS (
+        SELECT 1
+        FROM User_Roles ur
+        JOIN Roles r ON r.role_id = ur.role_id
+        WHERE ur.user_id = u.user_id AND r.role_name = 'customer'
+    )
+      AND NOT EXISTS (
         SELECT 1 FROM Orders o WHERE o.user_id = u.user_id
     )
     ORDER BY u.full_name`,
@@ -72,11 +78,13 @@ export const reportQueries: Record<string, string> = {
     FROM Order_Items oi
     JOIN Vendor_Orders vo ON vo.vendor_order_id = oi.vendor_order_id
     JOIN Orders o ON o.order_id = vo.order_id
+    JOIN Payments pay ON pay.order_id = o.order_id AND pay.payment_status = 'succeeded'
     JOIN Vendors v ON v.vendor_id = vo.vendor_id
     JOIN Vendor_Products vp ON vp.vendor_product_id = oi.vendor_product_id
     JOIN Products p ON p.product_id = vp.product_id
     WHERE vo.vendor_order_status = 'completed'
       AND o.order_status = 'completed'
+      AND o.completion_date IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM Reviews r WHERE r.order_item_id = oi.order_item_id)
     ORDER BY o.completion_date DESC`,
 
@@ -87,10 +95,14 @@ export const reportQueries: Record<string, string> = {
     FROM Order_Items oi
     JOIN Vendor_Orders vo ON vo.vendor_order_id = oi.vendor_order_id
     JOIN Orders o ON o.order_id = vo.order_id
+    JOIN Payments pay ON pay.order_id = o.order_id AND pay.payment_status = 'succeeded'
     JOIN Vendor_Products vp ON vp.vendor_product_id = oi.vendor_product_id
     JOIN Products p ON p.product_id = vp.product_id
     JOIN Vendors v ON v.vendor_id = vo.vendor_id
     WHERE oi.discount_applied_per_unit > 0
+      AND o.order_status = 'completed'
+      AND o.completion_date IS NOT NULL
+      AND vo.vendor_order_status = 'completed'
     ORDER BY o.order_id`,
 
   'top-customers': `
