@@ -158,13 +158,12 @@ export function AdminUsersPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Users
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="Users" />
-              <DbBadge obj="User_Roles" />
-              <DbBadge obj="Roles" />
-            </span>
           </h1>
-          <p className="text-sm text-[var(--pckal-text-muted)] mt-1">All platform accounts and their role assignments.</p>
+          <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>All platform accounts and their role assignments.</span>
+            <DbBadge obj="Users" />
+            <DbBadge obj="User_Roles" />
+          </p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
           <Plus className="w-4 h-4" /> New user
@@ -229,12 +228,7 @@ export function AdminUsersPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={
-          <>
-            {editing ? `Edit user — @${editing.username}` : 'New user'} <DbBadge obj="Users" />{' '}
-            <DbBadge obj="User_Roles" /> <DbBadge obj="Roles" />
-          </>
-        }
+        title={editing ? `Edit user — @${editing.username}` : 'New user'}
         dirty={isDirty}
         width="max-w-xl"
         footer={
@@ -300,7 +294,10 @@ export function AdminUsersPage() {
             <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={inputCls} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Roles *</label>
+            <div className="flex items-center gap-2 mb-1.5">
+              <label className="block text-xs font-medium text-[var(--pckal-text-muted)]">Roles *</label>
+              <DbBadge obj="User_Roles" />
+            </div>
             <div className="flex gap-4">
               {ALL_ROLES.map((role) => (
                 <label key={role} className="inline-flex items-center gap-2 text-sm text-[var(--pckal-text-secondary)] cursor-pointer capitalize">
@@ -322,11 +319,7 @@ export function AdminUsersPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete user <DbBadge obj="Users" />
-          </>
-        }
+        title="Delete user"
         width="max-w-md"
         footer={
           <>

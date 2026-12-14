@@ -28,13 +28,10 @@ export function VendorRatingsPage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
           Customer ratings
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="vw_vendor_ratings" />
-            <DbBadge obj="Reviews" />
-          </span>
         </h1>
-        <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
-          Reviews left by verified buyers of {me.data?.storeName ?? 'your store'}.
+        <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+          <span>Reviews left by verified buyers of {me.data?.storeName ?? 'your store'}.</span>
+          <DbBadge obj="vw_vendor_ratings" />
         </p>
       </div>
 

@@ -111,10 +111,11 @@ export function CatalogPage() {
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
-            Component catalog <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" />
+            Component catalog
           </h1>
-          <div className="text-sm text-[var(--pckal-text-muted)] mt-1">
-            {products.data ? `${products.data.items.length} products` : 'Live inventory across all vendors'}
+          <div className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>{products.data ? `${products.data.items.length} products` : 'Live inventory across all vendors'}</span>
+            <DbBadge obj="vw_product_catalog" />
           </div>
         </div>
         <button

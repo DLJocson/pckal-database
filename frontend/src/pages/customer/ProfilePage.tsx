@@ -77,13 +77,14 @@ export function ProfilePage() {
 
   return (
     <div className="pckal-view-enter max-w-2xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">Profile <DbBadge obj="Users" className="ml-2 align-middle" /></h1>
-      <div className="flex items-center gap-2 mb-5 text-xs text-[var(--pckal-text-muted)]">
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">Profile</h1>
+      <div className="flex items-center gap-2 mb-5 text-xs text-[var(--pckal-text-muted)] flex-wrap">
         <span className="font-mono">@{user.username}</span>
         <StatusBadge status={user.status} />
         {user.roles.map((r) => (
           <StatusBadge key={r} status={r === 'administrator' ? 'active' : r} />
         ))}
+        <DbBadge obj="Users" />
       </div>
 
       <form onSubmit={handleProfile} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4">

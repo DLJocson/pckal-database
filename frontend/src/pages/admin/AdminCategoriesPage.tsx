@@ -151,8 +151,11 @@ export function AdminCategoriesPage() {
     <div className="pckal-view-enter max-w-[1000px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Categories <DbBadge obj="Categories" className="ml-2 align-middle" /></h1>
-          <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Product taxonomy — top-level groups with optional subcategories.</p>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Categories</h1>
+          <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>Product taxonomy — top-level groups with optional subcategories.</span>
+            <DbBadge obj="Categories" />
+          </p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
           <Plus className="w-4 h-4" /> New category
@@ -209,11 +212,7 @@ export function AdminCategoriesPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={
-          <>
-            {editing ? `Edit category — ${editing.name}` : 'New category'} <DbBadge obj="Categories" />
-          </>
-        }
+        title={editing ? `Edit category — ${editing.name}` : 'New category'}
         dirty={isDirty}
         width="max-w-md"
         footer={
@@ -254,11 +253,7 @@ export function AdminCategoriesPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete category <DbBadge obj="Categories" />
-          </>
-        }
+        title="Delete category"
         width="max-w-md"
         footer={
           <>

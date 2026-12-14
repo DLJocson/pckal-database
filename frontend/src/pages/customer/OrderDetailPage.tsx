@@ -76,11 +76,7 @@ function ReviewModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={
-        <>
-          Review {item.productName} <DbBadge obj="Reviews" />
-        </>
-      }
+      title={`Review ${item.productName}`}
       dirty={reviewText.length > 0 || productRating > 0 || sellerRating > 0}
       footer={
         <>
@@ -98,7 +94,7 @@ function ReviewModal({
         </>
       }
     >
-      <div className="mb-3 flex gap-1.5"><DbBadge obj="Reviews" /><DbBadge obj="fn_calculate_order_total" /></div>
+      <div className="mb-3 flex items-center gap-1.5"><DbBadge obj="Reviews" /></div>
       <form id="review-form" onSubmit={handleSubmit} className="space-y-4">
         <div>
           <div className="text-xs font-medium text-[var(--pckal-text-secondary)] mb-1.5">Product rating *</div>
@@ -197,15 +193,13 @@ export function OrderDetailPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] font-mono">
             Order #{o.id}
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle font-sans">
-              <DbBadge obj="Orders" />
-              <DbBadge obj="Vendor_Orders" />
-              <DbBadge obj="Shipments" />
-            </span>
           </h1>
-          <div className="text-xs text-[var(--pckal-text-muted)] mt-1">
-            Placed {formatDateTime(o.orderDate)} · Ship to: {o.shippingAddress}
-            {o.completionDate && ` · Completed ${formatDate(o.completionDate)}`}
+          <div className="text-xs text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>
+              Placed {formatDateTime(o.orderDate)} · Ship to: {o.shippingAddress}
+              {o.completionDate && ` · Completed ${formatDate(o.completionDate)}`}
+            </span>
+            <DbBadge obj="Orders" />
           </div>
         </div>
         <OrderStatusStepper status={o.overallStatus} />

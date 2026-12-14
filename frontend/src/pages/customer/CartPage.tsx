@@ -173,10 +173,6 @@ export function CartPage() {
     <div className="pckal-view-enter max-w-6xl mx-auto px-4 lg:px-6 py-6">
       <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">
         Shopping cart
-        <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-          <DbBadge obj="Shopping_Carts" />
-          <DbBadge obj="Cart_Items" />
-        </span>
       </h1>
 
       {cart.loading && !rawData ? (
@@ -231,10 +227,13 @@ export function CartPage() {
             </div>
           ))}
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4">
-            <div className="text-xs text-[var(--pckal-text-muted)]">
-              <ShoppingCart className="w-4 h-4 inline mr-1.5 -mt-0.5" />
-              {data.itemCount} item(s) across {groups.length} vendor group(s)
+          <div className="sticky top-[calc(var(--pckal-header-h)+1rem)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4">
+            <div className="text-xs text-[var(--pckal-text-muted)] flex flex-wrap items-center gap-2">
+              <span>
+                <ShoppingCart className="w-4 h-4 inline mr-1.5 -mt-0.5" />
+                {data.itemCount} item(s) across {groups.length} vendor group(s)
+              </span>
+              <DbBadge obj="Cart_Items" />
             </div>
             <div className="flex items-center gap-4">
               <div className="text-right">

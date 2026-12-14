@@ -85,12 +85,12 @@ export function ProductDetailPage() {
 
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
-          <div className="text-xs text-[var(--pckal-text-muted)] mb-1">
-            {p.parentCategoryName ? `${p.parentCategoryName} · ${p.categoryName}` : p.categoryName}
+          <div className="text-xs text-[var(--pckal-text-muted)] mb-1 flex flex-wrap items-center gap-2">
+            <span>{p.parentCategoryName ? `${p.parentCategoryName} · ${p.categoryName}` : p.categoryName}</span>
+            <DbBadge obj="vw_product_catalog" />
           </div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">
             {p.brand} {p.name}
-            <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" />
           </h1>
           {p.variant && <div className="text-sm text-[var(--pckal-text-muted)] mt-0.5">{p.variant}</div>}
           {p.rating.reviewCount > 0 ? (
@@ -149,12 +149,9 @@ export function ProductDetailPage() {
       </div>
 
       <div className="mt-6">
-        <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-2">
-          Customer reviews ({reviewList.length})
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="Reviews" />
-            <DbBadge obj="vw_product_ratings" />
-          </span>
+        <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-2 flex items-center gap-2">
+          <span>Customer reviews ({reviewList.length})</span>
+          <DbBadge obj="vw_product_ratings" />
         </div>
         {reviews.loading ? (
           <SkeletonRows rows={3} cols={2} />

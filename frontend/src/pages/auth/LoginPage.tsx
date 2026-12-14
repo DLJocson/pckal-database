@@ -46,7 +46,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center p-4">
+    <div className="min-h-[calc(100dvh-var(--pckal-header-h))] flex items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="text-center mb-6">
           <div className="pckal-emblem-glow w-12 h-12 rounded-xl bg-gradient-to-br from-[#9929EA] to-[#FF5FCF] flex items-center justify-center mx-auto mb-3">
@@ -54,11 +54,11 @@ export function LoginPage() {
           </div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Sign in to PCKAL
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="Users" />
-            </span>
           </h1>
-          <p className="text-xs text-[var(--pckal-text-muted)] mt-1">Customer, vendor, and admin accounts share this login.</p>
+          <p className="text-xs text-[var(--pckal-text-muted)] mt-1 flex items-center justify-center gap-1.5 flex-wrap">
+            <span>Customer, vendor, and admin accounts share this login.</span>
+            <DbBadge obj="Users" />
+          </p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-[var(--pckal-surface-1)] rounded-xl ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4">

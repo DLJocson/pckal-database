@@ -239,14 +239,11 @@ export function AdminProductsPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Products
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="Products" />
-              <DbBadge obj="CPU_Specifications" />
-              <DbBadge obj="GPU_Specifications" />
-              <DbBadge obj="Categories" />
-            </span>
           </h1>
-          <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Catalog items and their CPU/GPU specifications.</p>
+          <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>Catalog items and their CPU/GPU specifications.</span>
+            <DbBadge obj="Products" />
+          </p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
           <Plus className="w-4 h-4" /> New product
@@ -307,12 +304,7 @@ export function AdminProductsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={
-          <>
-            {editing ? `Edit product #${editing.id}` : 'New product'} <DbBadge obj="Products" />{' '}
-            <DbBadge obj="CPU_Specifications" /> <DbBadge obj="GPU_Specifications" />
-          </>
-        }
+        title={editing ? `Edit product #${editing.id}` : 'New product'}
         dirty={isDirty}
         width="max-w-2xl"
         footer={
@@ -369,7 +361,10 @@ export function AdminProductsPage() {
 
           {form.type === 'cpu' && (
             <div className="border border-[var(--pckal-border-1)] rounded-md p-3.5 space-y-3">
-              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">CPU specifications</div>
+              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] flex items-center gap-2">
+                <span>CPU specifications</span>
+                <DbBadge obj="CPU_Specifications" />
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className={labelCls}>Socket *</label>
@@ -401,7 +396,10 @@ export function AdminProductsPage() {
 
           {form.type === 'gpu' && (
             <div className="border border-[var(--pckal-border-1)] rounded-md p-3.5 space-y-3">
-              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">GPU specifications</div>
+              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] flex items-center gap-2">
+                <span>GPU specifications</span>
+                <DbBadge obj="GPU_Specifications" />
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className={labelCls}>Chipset *</label>
@@ -434,11 +432,7 @@ export function AdminProductsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete product <DbBadge obj="Products" />
-          </>
-        }
+        title="Delete product"
         width="max-w-md"
         footer={
           <>

@@ -91,11 +91,6 @@ export function VendorDashboardPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Vendor workspace
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="vw_vendor_sales_summary" />
-              <DbBadge obj="vw_low_stock_inventory" />
-              <DbBadge obj="vw_vendor_ratings" />
-            </span>
           </h1>
           <div className="text-sm text-[var(--pckal-text-muted)] mt-1">
             {profile.data ? (
@@ -120,7 +115,10 @@ export function VendorDashboardPage() {
         <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4 mb-6">
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-1">Store profile</div>
+              <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-1 flex items-center gap-2">
+                <span>Store profile</span>
+                <DbBadge obj="Vendors" />
+              </div>
               <div className="text-sm font-medium text-[var(--pckal-text-primary)]">{profile.data.storeName}</div>
               {profile.data.description && (
                 <p className="text-xs text-[var(--pckal-text-muted)] mt-1 max-w-2xl line-clamp-2">{profile.data.description}</p>
@@ -168,9 +166,10 @@ export function VendorDashboardPage() {
 
       <div className="grid lg:grid-cols-2 gap-5">
         <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
-          <div className="px-4 py-2.5 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center justify-between">
+          <div className="px-4 py-2.5 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-[var(--pckal-text-primary)] inline-flex items-center gap-1.5">
               <Truck className="w-4 h-4 text-[var(--pckal-accent-text)]" /> Pending fulfillment ({pendingOrders.length})
+              <DbBadge obj="Vendor_Orders" />
             </span>
             <Link to="/vendor/fulfillment" className="text-[11px] text-[var(--pckal-accent-text)] font-medium inline-flex items-center gap-1">
               All orders <ArrowRight className="w-3 h-3" />
@@ -198,9 +197,10 @@ export function VendorDashboardPage() {
         </div>
 
         <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
-          <div className="px-4 py-2.5 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center justify-between">
+          <div className="px-4 py-2.5 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center justify-between gap-2">
             <span className="text-sm font-semibold text-[var(--pckal-text-primary)] inline-flex items-center gap-1.5">
               <AlertTriangle className="w-4 h-4 text-[var(--pckal-amber-text)]" /> Stock alerts ({lowStock.length})
+              <DbBadge obj="vw_low_stock_inventory" />
             </span>
             <Link to="/vendor/inventory" className="text-[11px] text-[var(--pckal-accent-text)] font-medium inline-flex items-center gap-1">
               Inventory <ArrowRight className="w-3 h-3" />

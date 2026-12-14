@@ -70,16 +70,16 @@ export function CheckoutPage() {
         <CheckCircle2 className="w-14 h-14 text-[var(--pckal-emerald-text)] mx-auto mb-4" />
         <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">
           Order placed
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="Orders" />
-            <DbBadge obj="Payments" />
-          </span>
         </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-2">
           Order <span className="font-mono font-semibold text-[var(--pckal-text-primary)]">#{result.orderId}</span> was
           created across {result.vendorCount} vendor suborder(s).
         </p>
         <div className="mt-6 bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4 text-left text-xs space-y-1.5">
+          <div className="flex justify-between items-center pb-1 border-b border-[var(--pckal-border-1)]">
+            <span className="text-[var(--pckal-text-muted)] font-medium">Summary</span>
+            <DbBadge obj="Orders" />
+          </div>
           <div className="flex justify-between"><span className="text-[var(--pckal-text-muted)]">Items</span><span className="font-mono">{result.itemCount}</span></div>
           <div className="flex justify-between"><span className="text-[var(--pckal-text-muted)]">Grand total</span><span className="font-mono font-semibold">{formatPHP(result.grandTotal)}</span></div>
           <div className="flex justify-between"><span className="text-[var(--pckal-text-muted)]">Status</span><span className="capitalize">{result.overallStatus.replace(/_/g, ' ')}</span></div>
@@ -103,10 +103,6 @@ export function CheckoutPage() {
       </Link>
       <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">
         Checkout
-        <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-          <DbBadge obj="sp_checkout_cart" />
-          <DbBadge obj="Orders" />
-        </span>
       </h1>
 
       {cart.loading ? (
@@ -190,8 +186,11 @@ export function CheckoutPage() {
             )}
           </div>
 
-          <aside className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4 sticky top-20">
-            <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] mb-3">Order summary</div>
+          <aside className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4 sticky top-[calc(var(--pckal-header-h)+1rem)]">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">Order summary</div>
+              <DbBadge obj="sp_checkout_cart" />
+            </div>
             <div className="space-y-2 text-xs max-h-56 overflow-y-auto">
               {data.groups.flatMap((g) =>
                 g.items.map((i) => (

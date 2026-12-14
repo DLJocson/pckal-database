@@ -19,7 +19,10 @@ export function OrdersPage() {
 
   return (
     <div className="pckal-view-enter max-w-5xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">My orders <DbBadge obj="Orders" className="ml-2 align-middle" /></h1>
+      <div className="flex items-center justify-between gap-2 mb-5">
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">My orders</h1>
+        <DbBadge obj="Orders" />
+      </div>
 
       {orders.loading ? (
         <SkeletonRows rows={6} cols={4} />

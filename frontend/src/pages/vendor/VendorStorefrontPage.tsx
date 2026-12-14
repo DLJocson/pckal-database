@@ -8,6 +8,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { MapPin, Phone, Store } from 'lucide-react';
 import { catalogApi } from '../../api/api-endpoints';
+import { useAuth } from '../../context/AuthContext';
 import { useApi } from '../../hooks/useApi';
 import { formatDate, formatPHP } from '../../api/dto-mappers';
 import { OfferCard } from '../../components/domain/OfferCard';
@@ -18,7 +19,8 @@ import { DbBadge } from '../../components/ui/DbBadge';
 
 export function VendorStorefrontPage() {
   const { id } = useParams<{ id: string }>();
-  const vendorId = Number(id);
+  const { user } = useAuth();
+  const vendorId = id ? Number(id) : (user?.vendorId ?? 0);
 
   const storefront = useApi(() => catalogApi.storefront(vendorId), [vendorId]);
   const reviews = useApi(() => catalogApi.vendorReviews(vendorId), [vendorId]);
@@ -53,10 +55,6 @@ export function VendorStorefrontPage() {
             <div>
               <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">
                 {v.storeName}
-                <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-                  <DbBadge obj="vw_vendor_sales_summary" />
-                  <DbBadge obj="vw_vendor_ratings" />
-                </span>
               </h1>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <StatusBadge status={v.status} />
@@ -68,12 +66,14 @@ export function VendorStorefrontPage() {
                 ) : (
                   <span className="text-xs text-[var(--pckal-text-muted)]">No seller reviews yet</span>
                 )}
+                <DbBadge obj="vw_vendor_ratings" />
               </div>
             </div>
           </div>
           <div className="text-right text-xs text-[var(--pckal-text-muted)]">
             <div>{s.sales.completedSuborders} completed suborders</div>
             <div>{s.sales.unitsSold} units sold · {formatPHP(s.sales.netSales)} net</div>
+            <div className="mt-1"><DbBadge obj="vw_vendor_sales_summary" /></div>
           </div>
         </div>
         {v.description && <p className="text-sm text-[var(--pckal-text-secondary)] mt-4">{v.description}</p>}

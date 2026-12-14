@@ -98,12 +98,7 @@ function FulfillmentModal({
     <Modal
       open={order !== null}
       onClose={onClose}
-      title={
-        <>
-          Fulfill suborder #{order.vendorOrderId} <DbBadge obj="sp_update_vendor_order_status" />{' '}
-          <DbBadge obj="Shipments" />
-        </>
-      }
+      title={`Fulfill suborder #${order.vendorOrderId}`}
       dirty={status.length > 0 || carrierName.length > 0 || trackingNumber.length > 0}
       width="max-w-xl"
       footer={
@@ -140,7 +135,10 @@ function FulfillmentModal({
 
         {order.shipment && (
           <div className="bg-[var(--pckal-surface-2)] rounded-md p-3 text-xs space-y-1">
-            <div className="font-semibold text-[var(--pckal-text-secondary)]">Shipment</div>
+            <div className="font-semibold text-[var(--pckal-text-secondary)] flex items-center gap-2">
+              <span>Shipment</span>
+              <DbBadge obj="Shipments" />
+            </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--pckal-text-muted)]">
               <span>Status: <StatusBadge status={order.shipment.status} /></span>
               {order.shipment.carrierName && <span>Carrier: {order.shipment.carrierName}</span>}
@@ -153,8 +151,11 @@ function FulfillmentModal({
 
         {options.length > 0 && (
           <form id="fulfill-form" onSubmit={handleSubmit} className="space-y-3 border-t border-[var(--pckal-border-1)] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-medium text-[var(--pckal-text-muted)]">Transition to *</label>
+              <DbBadge obj="sp_update_vendor_order_status" />
+            </div>
             <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Transition to *</label>
               <select required value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls}>
                 <option value="">Select…</option>
                 {options.map((o) => (
@@ -216,14 +217,11 @@ export function VendorFulfillmentPage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
           Order fulfillment
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="Vendor_Orders" />
-            <DbBadge obj="Order_Items" />
-            <DbBadge obj="Shipments" />
-            <DbBadge obj="sp_update_vendor_order_status" />
-          </span>
         </h1>
-        <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Process, ship, and complete customer suborders.</p>
+        <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+          <span>Process, ship, and complete customer suborders.</span>
+          <DbBadge obj="Vendor_Orders" />
+        </p>
       </div>
 
       <div className="flex items-center gap-2 mb-4 flex-wrap">

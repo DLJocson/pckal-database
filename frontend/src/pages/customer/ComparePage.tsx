@@ -67,9 +67,11 @@ export function ComparePage() {
       </Link>
       <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">
         {kind === 'cpu' ? 'CPU' : kind === 'gpu' ? 'GPU' : 'Product'} comparison
-        <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" />
       </h1>
-      <p className="text-sm text-[var(--pckal-text-muted)] mb-5">Highlighted rows indicate values that differ across the selected products.</p>
+      <p className="text-sm text-[var(--pckal-text-muted)] mb-5 flex flex-wrap items-center gap-2">
+        <span>Highlighted rows indicate values that differ across the selected products.</span>
+        <DbBadge obj="vw_product_catalog" />
+      </p>
 
       {compare.loading ? (
         <SkeletonRows rows={8} cols={3} />

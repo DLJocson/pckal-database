@@ -23,13 +23,11 @@ export function PromotionsPage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
           Promotions
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="vw_active_promotions" />
-            <DbBadge obj="fn_calculate_promotional_price" />
-          </span>
         </h1>
-        <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
-          Discounts applied automatically at checkout when a cart item qualifies.
+        <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+          <span>Discounts applied automatically at checkout when a cart item qualifies.</span>
+          <DbBadge obj="vw_active_promotions" />
+          <DbBadge obj="fn_calculate_promotional_price" />
         </p>
       </div>
 

@@ -132,12 +132,11 @@ export function AdminVendorsPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Vendors
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="Vendors" />
-              <DbBadge obj="Users" />
-            </span>
           </h1>
-          <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Storefront accounts and their status.</p>
+          <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>Storefront accounts and their status.</span>
+            <DbBadge obj="Vendors" />
+          </p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
           <Plus className="w-4 h-4" /> New vendor
@@ -199,11 +198,7 @@ export function AdminVendorsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={
-          <>
-            {editing ? `Edit vendor — ${editing.storeName}` : 'New vendor'} <DbBadge obj="Vendors" />
-          </>
-        }
+        title={editing ? `Edit vendor — ${editing.storeName}` : 'New vendor'}
         dirty={isDirty}
         width="max-w-xl"
         footer={
@@ -267,11 +262,7 @@ export function AdminVendorsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete vendor <DbBadge obj="Vendors" />
-          </>
-        }
+        title="Delete vendor"
         width="max-w-md"
         footer={
           <>

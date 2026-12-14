@@ -29,17 +29,13 @@ function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onCl
     <Modal
       open={row !== null}
       onClose={onClose}
-      title={
-        row ? (
-          <>
-            Stock history — {row.vendorSku} <DbBadge obj="Inventory_Transactions" />
-          </>
-        ) : (
-          ''
-        )
-      }
+      title={row ? `Stock history — ${row.vendorSku}` : ''}
       width="max-w-2xl"
     >
+      <div className="mb-3 flex items-center gap-2 text-[11px] text-[var(--pckal-text-muted)]">
+        <span>Audited inventory movements</span>
+        <DbBadge obj="Inventory_Transactions" />
+      </div>
       {txns.loading ? (
         <SkeletonRows rows={4} cols={4} />
       ) : txns.error ? (
@@ -132,16 +128,11 @@ export function VendorInventoryPage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
           Inventory
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="Inventory" />
-            <DbBadge obj="Inventory_Transactions" />
-            <DbBadge obj="vw_low_stock_inventory" />
-            <DbBadge obj="sp_adjust_inventory" />
-            <DbBadge obj="trg_inventory_transaction_after_insert" />
-          </span>
         </h1>
-        <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
-          Stock levels across your listings. Adjustments are recorded in the transaction log.
+        <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+          <span>Stock levels across your listings. Adjustments are recorded in the transaction log.</span>
+          <DbBadge obj="Inventory" />
+          <DbBadge obj="vw_low_stock_inventory" />
         </p>
       </div>
 
@@ -211,17 +202,7 @@ export function VendorInventoryPage() {
       <Modal
         open={adjusting !== null}
         onClose={() => setAdjusting(null)}
-        title={
-          adjusting ? (
-            <>
-              Adjust stock — {adjusting.vendorSku} <DbBadge obj="sp_adjust_inventory" />{' '}
-              <DbBadge obj="trg_inventory_transaction_after_insert" />{' '}
-              <DbBadge obj="Inventory_Transactions" />
-            </>
-          ) : (
-            ''
-          )
-        }
+        title={adjusting ? `Adjust stock — ${adjusting.vendorSku}` : ''}
         dirty={qtyChange.length > 0 || reason.length > 0}
         width="max-w-md"
         footer={
@@ -235,6 +216,10 @@ export function VendorInventoryPage() {
       >
         {adjusting && (
           <form id="adjust-form" onSubmit={handleAdjust} className="space-y-3.5">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--pckal-text-muted)]">
+              <DbBadge obj="sp_adjust_inventory" />
+              <DbBadge obj="trg_inventory_transaction_after_insert" />
+            </div>
             <div className="text-xs text-[var(--pckal-text-muted)]">
               Current on hand: <span className="font-mono font-semibold text-[var(--pckal-text-primary)]">{adjusting.quantityOnHand}</span>
             </div>

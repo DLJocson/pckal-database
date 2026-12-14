@@ -146,13 +146,11 @@ export function VendorListingsPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Listings
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="Vendor_Products" />
-              <DbBadge obj="Inventory" />
-              <DbBadge obj="vw_vendor_listing_pricing" />
-            </span>
           </h1>
-          <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Products you sell on the marketplace.</p>
+          <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>Products you sell on the marketplace.</span>
+            <DbBadge obj="vw_vendor_listing_pricing" />
+          </p>
         </div>
         <button
           onClick={openCreate}
@@ -226,12 +224,7 @@ export function VendorListingsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={
-          <>
-            {editing ? `Edit listing — ${editing.vendorSku}` : 'New listing'}{' '}
-            <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
-          </>
-        }
+        title={editing ? `Edit listing — ${editing.vendorSku}` : 'New listing'}
         dirty={isDirty}
         width="max-w-xl"
         footer={
@@ -244,6 +237,10 @@ export function VendorListingsPage() {
         }
       >
         <form id="listing-form" onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--pckal-text-muted)]">
+            <DbBadge obj="Vendor_Products" />
+            <DbBadge obj="Inventory" />
+          </div>
           <div>
             <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Product *</label>
             <select
@@ -297,11 +294,7 @@ export function VendorListingsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete listing <DbBadge obj="Vendor_Products" />
-          </>
-        }
+        title="Delete listing"
         width="max-w-md"
         footer={
           <>

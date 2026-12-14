@@ -146,15 +146,12 @@ export function VendorPromotionsPage() {
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Promotions
-            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-              <DbBadge obj="Promotions" />
-              <DbBadge obj="vw_active_promotions" />
-              <DbBadge obj="trg_promotion_before_insert" />
-              <DbBadge obj="trg_promotion_before_update" />
-              <DbBadge obj="fn_calculate_promotional_price" />
-            </span>
           </h1>
-          <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Discounts that apply automatically at checkout.</p>
+          <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+            <span>Discounts that apply automatically at checkout.</span>
+            <DbBadge obj="vw_active_promotions" />
+            <DbBadge obj="fn_calculate_promotional_price" />
+          </p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
           <Plus className="w-4 h-4" /> New promotion
@@ -231,13 +228,7 @@ export function VendorPromotionsPage() {
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={
-          <>
-            {editing ? 'Edit promotion' : 'New promotion'} <DbBadge obj="Promotions" />{' '}
-            <DbBadge obj="trg_promotion_before_insert" /> <DbBadge obj="trg_promotion_before_update" />{' '}
-            <DbBadge obj="fn_calculate_promotional_price" />
-          </>
-        }
+        title={editing ? 'Edit promotion' : 'New promotion'}
         dirty={isDirty}
         width="max-w-lg"
         footer={
@@ -250,6 +241,10 @@ export function VendorPromotionsPage() {
         }
       >
         <form id="promo-form" onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--pckal-text-muted)]">
+            <DbBadge obj="Promotions" />
+            <DbBadge obj={editing ? 'trg_promotion_before_update' : 'trg_promotion_before_insert'} />
+          </div>
           <div>
             <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Listing *</label>
             <select
@@ -307,11 +302,7 @@ export function VendorPromotionsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete promotion <DbBadge obj="Promotions" />
-          </>
-        }
+        title="Delete promotion"
         width="max-w-md"
         footer={
           <>

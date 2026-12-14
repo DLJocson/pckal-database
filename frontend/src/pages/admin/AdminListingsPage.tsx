@@ -124,12 +124,11 @@ export function AdminListingsPage() {
       <div className="mb-5">
         <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
           Listings
-          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
-            <DbBadge obj="Vendor_Products" />
-            <DbBadge obj="Inventory" />
-          </span>
         </h1>
-        <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Every vendor listing across the marketplace.</p>
+        <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
+          <span>Every vendor listing across the marketplace.</span>
+          <DbBadge obj="Vendor_Products" />
+        </p>
       </div>
 
       <div className="mb-4">
@@ -198,18 +197,7 @@ export function AdminListingsPage() {
       <Modal
         open={editing !== null && form !== null}
         onClose={closeEdit}
-        title={
-          editing ? (
-            <>
-              Edit listing — {editing.vendorSku} <DbBadge obj="Vendor_Products" />{' '}
-              <DbBadge obj="Inventory" />
-            </>
-          ) : (
-            <>
-              Edit listing <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
-            </>
-          )
-        }
+        title={editing ? `Edit listing — ${editing.vendorSku}` : 'Edit listing'}
         dirty={isDirty}
         width="max-w-lg"
         footer={
@@ -223,8 +211,10 @@ export function AdminListingsPage() {
       >
         {editing && form && (
           <form id="admin-listing-form" onSubmit={handleSubmit} className="space-y-3.5">
-            <div className="text-xs text-[var(--pckal-text-muted)]">
-              {editing.vendorName} · {editing.brand} {editing.productName}
+            <div className="text-xs text-[var(--pckal-text-muted)] flex flex-wrap items-center gap-2">
+              <span>{editing.vendorName} · {editing.brand} {editing.productName}</span>
+              <DbBadge obj="Vendor_Products" />
+              <DbBadge obj="Inventory" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -260,11 +250,7 @@ export function AdminListingsPage() {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title={
-          <>
-            Delete listing <DbBadge obj="Vendor_Products" />
-          </>
-        }
+        title="Delete listing"
         width="max-w-md"
         footer={
           <>
