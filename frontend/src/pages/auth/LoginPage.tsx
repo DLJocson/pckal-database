@@ -9,9 +9,10 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Cpu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ApiError } from '../../api/api-client';
 import type { RoleName } from '../../types/auth.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 function roleHomePath(role: RoleName): string {
   if (role === 'administrator') return '/admin';
@@ -25,7 +26,7 @@ export function LoginPage() {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run } = useFormSubmit();
 
   if (isAuthenticated && user) {
     return <Navigate to={roleHomePath(user.activeRole)} replace />;
@@ -34,15 +35,14 @@ export function LoginPage() {
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setError(null);
-    setBusy(true);
-    try {
-      const me = await login(identifier.trim(), password);
-      navigate(roleHomePath(me.activeRole), { replace: true });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Login failed. Please try again.');
-    } finally {
-      setBusy(false);
-    }
+    await run(async () => {
+      try {
+        const me = await login(identifier.trim(), password);
+        navigate(roleHomePath(me.activeRole), { replace: true });
+      } catch (err) {
+        setError(extractApiFormErrors(err, 'Login failed. Please try again.').summary);
+      }
+    });
   };
 
   return (
@@ -62,49 +62,36 @@ export function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="bg-[var(--pckal-surface-1)] rounded-xl ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="identifier">
-              Username or email
-            </label>
-            <input
-              id="identifier"
-              required
-              autoComplete="username"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]"
-              placeholder="juan_dc"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="password">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]"
-              placeholder="••••••••"
-            />
-          </div>
+          <TextInputField
+            id="identifier"
+            label="Username or email"
+            required
+            autoComplete="username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            placeholder="juan_dc"
+          />
+          <TextInputField
+            id="password"
+            label="Password"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••"
+          />
 
-          {error && (
-            <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
-              {error}
-            </div>
-          )}
+          <FormErrorSummary error={error} />
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full py-2.5 px-4 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4] disabled:opacity-50"
+          <SubmitButton
+            pending={busy}
+            pendingLabel="Signing in…"
+            size="md"
+            className="w-full"
           >
-            {busy ? 'Signing in…' : 'Sign in'}
-          </button>
+            Sign in
+          </SubmitButton>
         </form>
       </div>
     </div>

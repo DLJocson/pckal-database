@@ -17,9 +17,10 @@ import { Modal } from '../../components/ui/Modal';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import type { CreateReviewRequest, OrderItemDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { FormField, SubmitButton, TextareaField, useFormSubmit } from '../../components/ui/FormField';
 
 function ReviewModal({
   item,
@@ -35,8 +36,9 @@ function ReviewModal({
   const [productRating, setProductRating] = useState(0);
   const [sellerRating, setSellerRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run } = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (open) {
@@ -44,32 +46,36 @@ function ReviewModal({
       setSellerRating(0);
       setReviewText('');
       setError(null);
+      setFieldErrors({});
     }
   }, [item.orderItemId, open]);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
+    setError(null);
+    setFieldErrors({});
     if (productRating < 1) {
+      setFieldErrors({ productRating: 'Please rate the product (1 to 5 stars).' });
       setError('Please rate the product.');
       return;
     }
-    setError(null);
-    setBusy(true);
-    try {
-      const body: CreateReviewRequest = {
-        productRating,
-        sellerRating: sellerRating > 0 ? sellerRating : productRating,
-        reviewText: reviewText.trim() || null,
-      };
-      await reviewsApi.create(item.orderItemId, body);
-      showToast('success', 'Review submitted.');
-      onSubmitted();
-      onClose();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not submit review.');
-    } finally {
-      setBusy(false);
-    }
+    await run(async () => {
+      try {
+        const body: CreateReviewRequest = {
+          productRating,
+          sellerRating: sellerRating > 0 ? sellerRating : productRating,
+          reviewText: reviewText.trim() || null,
+        };
+        await reviewsApi.create(item.orderItemId, body);
+        showToast('success', 'Review submitted.');
+        onSubmitted();
+        onClose();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not submit review.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
   return (
@@ -83,42 +89,53 @@ function ReviewModal({
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
             Cancel
           </button>
-          <button
-            type="submit"
-            form="review-form"
-            disabled={busy}
-            className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50"
-          >
-            {busy ? 'Submitting…' : 'Submit review'}
-          </button>
+          <SubmitButton form="review-form" pending={busy} pendingLabel="Submitting…">
+            Submit review
+          </SubmitButton>
         </>
       }
     >
       <div className="mb-3 flex items-center gap-1.5"><DbBadge obj="Reviews" /></div>
       <form id="review-form" onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <div className="text-xs font-medium text-[var(--pckal-text-secondary)] mb-1.5">Product rating *</div>
-          <RatingStars value={productRating} size={22} onChange={setProductRating} label="Product rating" />
-        </div>
-        <div>
-          <div className="text-xs font-medium text-[var(--pckal-text-secondary)] mb-1.5">
-            Seller rating <span className="text-[var(--pckal-text-muted)]">(defaults to product rating)</span>
-          </div>
-          <RatingStars value={sellerRating} size={22} onChange={setSellerRating} label="Seller rating" />
-        </div>
-        <div>
-          <div className="text-xs font-medium text-[var(--pckal-text-secondary)] mb-1.5">Comment</div>
-          <textarea
-            rows={3}
-            value={reviewText}
-            onChange={(e) => setReviewText(e.target.value)}
-            placeholder="Share your experience with this item and seller…"
-            className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]"
-          />
-        </div>
-        {error && (
-          <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{error}</div>
-        )}
+        <FormField label="Product rating" required error={fieldErrors.productRating}>
+          {({ id, describedBy, invalid }) => (
+            <RatingStars
+              id={id}
+              value={productRating}
+              size={22}
+              onChange={(val) => {
+                setProductRating(val);
+                if (fieldErrors.productRating) {
+                  setFieldErrors((prev) => ({ ...prev, productRating: '' }));
+                }
+              }}
+              label="Product rating"
+              ariaDescribedBy={describedBy}
+              ariaInvalid={invalid}
+            />
+          )}
+        </FormField>
+        <FormField label="Seller rating" hint="Defaults to product rating if left unselected.">
+          {({ id, describedBy }) => (
+            <RatingStars
+              id={id}
+              value={sellerRating}
+              size={22}
+              onChange={setSellerRating}
+              label="Seller rating"
+              ariaDescribedBy={describedBy}
+            />
+          )}
+        </FormField>
+        <TextareaField
+          label="Comment"
+          rows={3}
+          value={reviewText}
+          onChange={(e) => setReviewText(e.target.value)}
+          placeholder="Share your experience with this item and seller…"
+          error={fieldErrors.reviewText}
+        />
+        <FormErrorSummary error={error} />
       </form>
     </Modal>
   );
@@ -136,9 +153,17 @@ function OrderItemRow({ item, onReview }: { item: OrderItemDto; onReview: (item:
       <td className="px-3 py-2.5 text-right font-mono font-semibold">{formatPHP(item.lineTotal)}</td>
       <td className="px-3 py-2.5 text-right">
         {item.review ? (
-          <div className="text-[11px]">
-            <RatingStars value={item.review.productRating} size={11} />
-            {item.review.sellerRating != null && <RatingStars value={item.review.sellerRating} size={11} />}
+          <div className="text-[11px] space-y-0.5">
+            <div className="inline-flex items-center justify-end gap-1.5">
+              <span className="text-[10px] text-[var(--pckal-text-muted)]">Product</span>
+              <RatingStars value={item.review.productRating} size={11} label="Product rating" />
+            </div>
+            {item.review.sellerRating != null && (
+              <div className="inline-flex items-center justify-end gap-1.5">
+                <span className="text-[10px] text-[var(--pckal-text-muted)]">Seller</span>
+                <RatingStars value={item.review.sellerRating} size={11} label="Seller rating" />
+              </div>
+            )}
             <div className="text-[10px] text-[var(--pckal-text-muted)] mt-0.5">Reviewed {formatDate(item.review.createdAt)}</div>
           </div>
         ) : item.reviewable ? (
@@ -202,7 +227,7 @@ export function OrderDetailPage() {
             <DbBadge obj="Orders" />
           </div>
         </div>
-        <OrderStatusStepper status={o.overallStatus} />
+        <OrderStatusStepper status={o.overallStatus} ariaLabel="Overall order progress" />
       </div>
 
       {o.payment && (
@@ -236,6 +261,12 @@ export function OrderDetailPage() {
                 )}
                 <StatusBadge status={vo.status} />
               </div>
+            </div>
+            <div className="px-4 py-2.5 border-b border-[var(--pckal-border-1)] bg-[var(--pckal-surface-1)] flex items-center justify-between flex-wrap gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--pckal-text-muted)]">
+                Fulfillment progress
+              </span>
+              <OrderStatusStepper status={vo.status} ariaLabel={`${vo.vendorName} fulfillment progress`} />
             </div>
             {vo.shipment && (
               <div className="px-4 py-2 border-b border-[var(--pckal-border-1)] text-[11px] text-[var(--pckal-text-muted)] flex flex-wrap gap-x-5 gap-y-1">

@@ -14,10 +14,11 @@ import { useAuth } from '../../context/AuthContext';
 import { formatPHP, titleCase } from '../../api/dto-mappers';
 import { Modal } from '../../components/ui/Modal';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
-import { StatusBadge } from '../../components/ui/StatusBadge';
+import { StatusBadge, StockBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SubmitButton, TextareaField, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 function KpiCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -44,41 +45,53 @@ export function VendorDashboardPage() {
   const inventory = useApi(() => vendorApi.inventory(), []);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState<ProfileForm>({ storeName: '', description: '', address: '', phone: '' });
-  const [profileBusy, setProfileBusy] = useState(false);
+  const [initialProfileForm, setInitialProfileForm] = useState<ProfileForm>({ storeName: '', description: '', address: '', phone: '' });
+  const profileSubmit = useFormSubmit();
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileFieldErrors, setProfileFieldErrors] = useState<Record<string, string>>({});
 
   const openProfileEdit = () => {
     const p = profile.data;
     if (!p) return;
-    setProfileForm({
+    const next: ProfileForm = {
       storeName: p.storeName,
       description: p.description ?? '',
       address: p.address ?? '',
       phone: p.phone ?? '',
-    });
+    };
+    setProfileForm(next);
+    setInitialProfileForm(next);
     setProfileError(null);
+    setProfileFieldErrors({});
     setEditingProfile(true);
   };
 
   const handleProfileSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setProfileError(null);
-    setProfileBusy(true);
-    try {
-      await vendorApi.updateMe({
-        storeName: profileForm.storeName.trim(),
-        description: profileForm.description.trim() || null,
-        address: profileForm.address.trim() || null,
-        phone: profileForm.phone.trim() || null,
-      });
-      showToast('success', 'Store profile updated.');
-      setEditingProfile(false);
-      profile.refetch();
-    } catch (err) {
-      setProfileError(err instanceof ApiError ? err.message : 'Could not update profile.');
-    } finally {
-      setProfileBusy(false);
+    setProfileFieldErrors({});
+    if (!profileForm.storeName.trim()) {
+      setProfileFieldErrors({ storeName: 'Store name is required.' });
+      setProfileError('Store name is required.');
+      return;
     }
+    await profileSubmit.run(async () => {
+      try {
+        await vendorApi.updateMe({
+          storeName: profileForm.storeName.trim(),
+          description: profileForm.description.trim() || null,
+          address: profileForm.address.trim() || null,
+          phone: profileForm.phone.trim() || null,
+        });
+        showToast('success', 'Store profile updated.');
+        setEditingProfile(false);
+        profile.refetch();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not update profile.');
+        setProfileError(parsed.summary);
+        setProfileFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
   const s = sales.data;
@@ -219,10 +232,7 @@ export function VendorDashboardPage() {
                     <div className="font-mono text-[10px] text-[var(--pckal-text-muted)]">{i.vendorSku}</div>
                   </div>
                   <div className="flex items-center gap-2.5 flex-none">
-                    <StatusBadge status={i.quantityOnHand <= 0 ? 'discontinued' : 'pending'} />
-                    <span className={`text-xs font-mono font-semibold ${i.quantityOnHand <= 0 ? 'text-[var(--pckal-danger-text)]' : 'text-[var(--pckal-amber-text)]'}`}>
-                      {i.quantityOnHand} left
-                    </span>
+                    <StockBadge qty={i.quantityOnHand} threshold={i.lowStockThreshold} />
                   </div>
                 </div>
               ))
@@ -253,57 +263,47 @@ export function VendorDashboardPage() {
         open={editingProfile}
         onClose={() => setEditingProfile(false)}
         title="Edit store profile"
-        dirty={profileForm.storeName.length > 0}
+        dirty={JSON.stringify(profileForm) !== JSON.stringify(initialProfileForm)}
         width="max-w-lg"
         footer={
           <>
             <button type="button" onClick={() => setEditingProfile(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="submit" form="vendor-profile-form" disabled={profileBusy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
-              {profileBusy ? 'Saving…' : 'Save profile'}
-            </button>
+            <SubmitButton form="vendor-profile-form" pending={profileSubmit.pending} pendingLabel="Saving…">
+              Save profile
+            </SubmitButton>
           </>
         }
       >
         <form id="vendor-profile-form" onSubmit={handleProfileSubmit} className="space-y-3.5">
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Store name *</label>
-            <input
-              required
-              value={profileForm.storeName}
-              onChange={(e) => setProfileForm({ ...profileForm, storeName: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Description</label>
-            <textarea
-              rows={3}
-              value={profileForm.description}
-              onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
-              className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
-            />
-          </div>
+          <TextInputField
+            label="Store name"
+            required
+            value={profileForm.storeName}
+            onChange={(e) => setProfileForm({ ...profileForm, storeName: e.target.value })}
+            error={profileFieldErrors.storeName}
+          />
+          <TextareaField
+            label="Description"
+            rows={3}
+            value={profileForm.description}
+            onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
+            error={profileFieldErrors.description}
+          />
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Phone</label>
-              <input
-                value={profileForm.phone}
-                onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Address</label>
-              <input
-                value={profileForm.address}
-                onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none"
-              />
-            </div>
+            <TextInputField
+              label="Phone"
+              value={profileForm.phone}
+              onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+              error={profileFieldErrors.phone}
+            />
+            <TextInputField
+              label="Address"
+              value={profileForm.address}
+              onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+              error={profileFieldErrors.address}
+            />
           </div>
-          {profileError && (
-            <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{profileError}</div>
-          )}
+          <FormErrorSummary error={profileError} />
         </form>
       </Modal>
     </div>

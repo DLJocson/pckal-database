@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Terminal, X } from 'lucide-react';
 import { useDebug, type CrudOp, type SqlLogEntry } from '../../context/DebugContext';
+import { ConfirmModal } from '../ui/Modal';
 
 const CRUD_FILTERS: (CrudOp | 'all')[] = ['all', 'CREATE', 'READ', 'UPDATE', 'DELETE', 'PROC', 'TRIGGER', 'ERROR'];
 
@@ -21,6 +22,9 @@ export function SqlLogDrawer() {
   const [objectFilter, setObjectFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const confirmClearRef = useRef(false);
+  confirmClearRef.current = confirmClearOpen;
 
   const panelRef = useRef<HTMLElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -64,6 +68,7 @@ export function SqlLogDrawer() {
         : [];
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (confirmClearRef.current) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         setSqlLogOpen(false);
@@ -208,11 +213,7 @@ export function SqlLogDrawer() {
             </span>
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm('Clear retained SQL history? The session total will remain unchanged.')) {
-                  clearSqlHistory();
-                }
-              }}
+              onClick={() => setConfirmClearOpen(true)}
               className="px-2.5 py-1.5 rounded-md text-[11px] font-semibold bg-[#13111C] text-[var(--pckal-terminal-muted)] ring-1 ring-[#2A233D] hover:bg-[#2A233D] hover:text-[#F8FAFC]"
             >
               Clear history
@@ -266,6 +267,20 @@ export function SqlLogDrawer() {
           )}
         </div>
       </aside>
+
+      <ConfirmModal
+        open={confirmClearOpen}
+        onClose={() => setConfirmClearOpen(false)}
+        onConfirm={() => {
+          clearSqlHistory();
+          setConfirmClearOpen(false);
+        }}
+        title="Clear SQL log history?"
+        message="Clear the retained SQL trace events from this drawer? Your session query total will remain unchanged."
+        confirmLabel="Clear history"
+        tone="danger"
+        zIndexClass="z-[80]"
+      />
     </div>
   );
 }

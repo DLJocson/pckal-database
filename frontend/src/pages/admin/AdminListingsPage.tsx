@@ -1,8 +1,8 @@
 /*
     File: frontend/src/pages/admin/AdminListingsPage.tsx
     Target Object(s): GET /api/admin/listings, PATCH/DELETE /api/admin/listings/:vendorProductId
-    Description: Admin platform-wide listing oversight — every vendor listing with vendor, product, SKU, price, stock, and status; inline edit modal for SKU/price/status/stock/threshold and delete confirmation.
-    Prerequisites: frontend/src/api/api-endpoints.ts adminApi.listings, Modal.tsx, StatusBadge.tsx
+    Description: Admin platform-wide listing oversight — DataTable of vendor listings with edit modal using shared form primitives and ConfirmModal delete confirmation.
+    Prerequisites: frontend/src/api/api-endpoints.ts adminApi.listings, DataTable.tsx, Modal.tsx, FormField.tsx, StatusBadge.tsx
 */
 
 import { useMemo, useState, type FormEvent } from 'react';
@@ -10,13 +10,15 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatPHP } from '../../api/dto-mappers';
-import { Modal } from '../../components/ui/Modal';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import type { AdminListingDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SelectField, SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 interface ListingForm {
   vendorSku: string;
@@ -32,8 +34,10 @@ export function AdminListingsPage() {
   const [deleting, setDeleting] = useState<AdminListingDto | null>(null);
   const [form, setForm] = useState<ListingForm | null>(null);
   const [initialForm, setInitialForm] = useState<ListingForm | null>(null);
-  const [busy, setBusy] = useState(false);
+  const saveSubmit = useFormSubmit();
+  const deleteSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [vendorFilter, setVendorFilter] = useState('');
 
   const openEdit = (l: AdminListingDto) => {
@@ -48,6 +52,7 @@ export function AdminListingsPage() {
     setForm(nextForm);
     setInitialForm(nextForm);
     setError(null);
+    setFieldErrors({});
   };
 
   const closeEdit = () => {
@@ -62,53 +67,56 @@ export function AdminListingsPage() {
     ev.preventDefault();
     if (!editing || !form) return;
     setError(null);
+    setFieldErrors({});
+    const nextFieldErrors: Record<string, string> = {};
+    if (!form.vendorSku.trim()) nextFieldErrors.vendorSku = 'Vendor SKU is required.';
     const price = Number(form.price);
     const qty = Number(form.quantityOnHand);
     const threshold = Number(form.lowStockThreshold);
-    if (!Number.isFinite(price) || price <= 0) {
-      setError('Price must be positive.');
+    if (!Number.isFinite(price) || price <= 0) nextFieldErrors.price = 'Price must be positive.';
+    if (!Number.isInteger(qty) || qty < 0) nextFieldErrors.quantityOnHand = 'Stock must be a non-negative whole number.';
+    if (!Number.isInteger(threshold) || threshold < 0) {
+      nextFieldErrors.lowStockThreshold = 'Threshold must be a non-negative whole number.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(Object.values(nextFieldErrors)[0]);
       return;
     }
-    if (!Number.isInteger(qty) || qty < 0 || !Number.isInteger(threshold) || threshold < 0) {
-      setError('Stock and threshold must be non-negative whole numbers.');
-      return;
-    }
-    setBusy(true);
-    try {
-      await adminApi.listings.update(editing.vendorProductId, {
-        vendorSku: form.vendorSku.trim(),
-        price,
-        status: form.status,
-        quantityOnHand: qty,
-        lowStockThreshold: threshold,
-      });
-      showToast('success', 'Listing updated.');
-      closeEdit();
-      listings.refetch();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not update listing.');
-    } finally {
-      setBusy(false);
-    }
+
+    await saveSubmit.run(async () => {
+      try {
+        await adminApi.listings.update(editing.vendorProductId, {
+          vendorSku: form.vendorSku.trim(),
+          price,
+          status: form.status,
+          quantityOnHand: qty,
+          lowStockThreshold: threshold,
+        });
+        showToast('success', 'Listing updated.');
+        closeEdit();
+        listings.refetch();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not update listing.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
   const handleDelete = async () => {
     if (!deleting) return;
-    setBusy(true);
-    try {
-      await adminApi.listings.delete(deleting.vendorProductId);
-      showToast('success', 'Listing deleted.');
-      setDeleting(null);
-      listings.refetch();
-    } catch (err) {
-      toastError(err, 'Could not delete listing.');
-    } finally {
-      setBusy(false);
-    }
+    await deleteSubmit.run(async () => {
+      try {
+        await adminApi.listings.delete(deleting.vendorProductId);
+        showToast('success', 'Listing deleted.');
+        setDeleting(null);
+        listings.refetch();
+      } catch (err) {
+        toastError(err, 'Could not delete listing.');
+      }
+    });
   };
-
-  const inputCls =
-    'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
 
   const vendors = useMemo(
     () => [...new Set((listings.data ?? []).map((l) => l.vendorName))].sort(),
@@ -117,6 +125,87 @@ export function AdminListingsPage() {
   const rows = useMemo(
     () => (listings.data ?? []).filter((l) => !vendorFilter || l.vendorName === vendorFilter),
     [listings.data, vendorFilter],
+  );
+
+  const columns = useMemo<DataTableColumn<AdminListingDto>[]>(
+    () => [
+      {
+        key: 'vendorName',
+        header: 'Vendor',
+        sortable: true,
+        sortValue: (l) => l.vendorName,
+        render: (l) => <span className="text-[var(--pckal-text-secondary)]">{l.vendorName}</span>,
+      },
+      {
+        key: 'productName',
+        header: 'Product',
+        sortable: true,
+        sortValue: (l) => `${l.brand} ${l.productName}`,
+        render: (l) => (
+          <div className="font-medium text-[var(--pckal-text-primary)]">
+            {l.brand} {l.productName}
+          </div>
+        ),
+      },
+      {
+        key: 'vendorSku',
+        header: 'SKU',
+        sortable: true,
+        sortValue: (l) => l.vendorSku,
+        render: (l) => <span className="font-mono text-[var(--pckal-text-muted)]">{l.vendorSku}</span>,
+      },
+      {
+        key: 'price',
+        header: 'Price',
+        align: 'right',
+        numeric: true,
+        sortable: true,
+        sortValue: (l) => l.price,
+        render: (l) => <span className="font-semibold">{formatPHP(l.price)}</span>,
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        sortable: true,
+        sortValue: (l) => l.status,
+        render: (l) => <StatusBadge status={l.status} />,
+      },
+      {
+        key: 'quantityOnHand',
+        header: 'Stock',
+        align: 'center',
+        numeric: true,
+        sortable: true,
+        sortValue: (l) => l.quantityOnHand,
+        render: (l) => l.quantityOnHand,
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        render: (l) => (
+          <div className="inline-flex gap-1">
+            <button
+              type="button"
+              onClick={() => openEdit(l)}
+              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]"
+              aria-label={`Edit listing ${l.vendorSku}`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleting(l)}
+              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-danger-text)]"
+              aria-label={`Delete listing ${l.vendorSku}`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [],
   );
 
   return (
@@ -133,65 +222,33 @@ export function AdminListingsPage() {
 
       <div className="mb-4">
         <select
+          aria-label="Filter by vendor"
           value={vendorFilter}
           onChange={(e) => setVendorFilter(e.target.value)}
           className="px-3 py-1.5 text-xs rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] outline-none"
         >
           <option value="">All vendors</option>
           {vendors.map((v) => (
-            <option key={v} value={v}>{v}</option>
+            <option key={v} value={v}>
+              {v}
+            </option>
           ))}
         </select>
       </div>
 
-      {listings.loading ? (
-        <SkeletonRows rows={8} cols={7} />
-      ) : listings.error ? (
+      {listings.error ? (
         <ErrorState error={listings.error} onRetry={listings.refetch} />
-      ) : rows.length === 0 ? (
-        <EmptyState title="No listings" />
       ) : (
-        <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-xs">
-              <thead>
-                <tr className="bg-[var(--pckal-surface-2)] text-left text-[11px] text-[var(--pckal-text-muted)]">
-                  <th className="px-4 py-2.5 font-semibold">Vendor</th>
-                  <th className="px-4 py-2.5 font-semibold">Product</th>
-                  <th className="px-4 py-2.5 font-semibold">SKU</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Price</th>
-                  <th className="px-4 py-2.5 font-semibold">Status</th>
-                  <th className="px-4 py-2.5 font-semibold text-center">Stock</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((l) => (
-                  <tr key={l.vendorProductId} className="border-t border-[var(--pckal-border-1)] hover:bg-[var(--pckal-hover)]">
-                    <td className="px-4 py-3 text-[var(--pckal-text-secondary)]">{l.vendorName}</td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-[var(--pckal-text-primary)]">{l.brand} {l.productName}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-[var(--pckal-text-muted)]">{l.vendorSku}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold">{formatPHP(l.price)}</td>
-                    <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
-                    <td className="px-4 py-3 text-center font-mono">{l.quantityOnHand}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1">
-                        <button onClick={() => openEdit(l)} className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]" aria-label="Edit listing">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button onClick={() => setDeleting(l)} className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-danger-text)]" aria-label="Delete listing">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          columns={columns}
+          rows={rows}
+          loading={listings.loading}
+          caption="Marketplace listings"
+          minWidthClass="min-w-[960px]"
+          stickyLastColumn
+          rowKey={(l) => l.vendorProductId}
+          empty={<EmptyState title="No listings" />}
+        />
       )}
 
       <Modal
@@ -202,69 +259,94 @@ export function AdminListingsPage() {
         width="max-w-lg"
         footer={
           <>
-            <button type="button" onClick={closeEdit} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="submit" form="admin-listing-form" disabled={busy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Saving…' : 'Save changes'}
+            <button type="button" onClick={closeEdit} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
+              Cancel
             </button>
+            <SubmitButton form="admin-listing-form" pending={saveSubmit.pending} pendingLabel="Saving…">
+              Save changes
+            </SubmitButton>
           </>
         }
       >
         {editing && form && (
           <form id="admin-listing-form" onSubmit={handleSubmit} className="space-y-3.5">
             <div className="text-xs text-[var(--pckal-text-muted)] flex flex-wrap items-center gap-2">
-              <span>{editing.vendorName} · {editing.brand} {editing.productName}</span>
+              <span>
+                {editing.vendorName} · {editing.brand} {editing.productName}
+              </span>
               <DbBadge obj="Vendor_Products" />
               <DbBadge obj="Inventory" />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Vendor SKU</label>
-                <input value={form.vendorSku} onChange={(e) => setForm({ ...form, vendorSku: e.target.value })} className={`${inputCls} font-mono`} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Price (₱)</label>
-                <input type="number" min="0.01" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={`${inputCls} font-mono`} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Status</label>
-                <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as ListingForm['status'] })} className={inputCls}>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                  <option value="discontinued">Discontinued</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Stock on hand</label>
-                <input type="number" min="0" step="1" value={form.quantityOnHand} onChange={(e) => setForm({ ...form, quantityOnHand: e.target.value })} className={`${inputCls} font-mono`} />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Low-stock threshold</label>
-                <input type="number" min="0" step="1" value={form.lowStockThreshold} onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })} className={`${inputCls} font-mono`} />
-              </div>
+              <TextInputField
+                label="Vendor SKU"
+                required
+                mono
+                value={form.vendorSku}
+                onChange={(e) => setForm({ ...form, vendorSku: e.target.value })}
+                error={fieldErrors.vendorSku}
+              />
+              <TextInputField
+                label="Price (₱)"
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                mono
+                value={form.price}
+                onChange={(e) => setForm({ ...form, price: e.target.value })}
+                error={fieldErrors.price}
+              />
+              <SelectField
+                label="Status"
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value as ListingForm['status'] })}
+                error={fieldErrors.status}
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="discontinued">Discontinued</option>
+              </SelectField>
+              <TextInputField
+                label="Stock on hand"
+                type="number"
+                min="0"
+                step="1"
+                mono
+                value={form.quantityOnHand}
+                onChange={(e) => setForm({ ...form, quantityOnHand: e.target.value })}
+                error={fieldErrors.quantityOnHand}
+              />
+              <TextInputField
+                label="Low-stock threshold"
+                type="number"
+                min="0"
+                step="1"
+                mono
+                value={form.lowStockThreshold}
+                onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
+                error={fieldErrors.lowStockThreshold}
+              />
             </div>
-            {error && <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{error}</div>}
+            <FormErrorSummary error={error} />
           </form>
         )}
       </Modal>
 
-      <Modal
+      <ConfirmModal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
+        onConfirm={handleDelete}
         title="Delete listing"
-        width="max-w-md"
-        footer={
+        message={
           <>
-            <button type="button" onClick={() => setDeleting(null)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="button" onClick={handleDelete} disabled={busy} className="px-4 py-1.5 rounded-md bg-[var(--pckal-danger-text)] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Deleting…' : 'Delete'}
-            </button>
+            Delete listing <span className="font-mono">{deleting?.vendorSku}</span> ({deleting?.vendorName})? Historical
+            orders are preserved.
           </>
         }
-      >
-        <p className="text-sm text-[var(--pckal-text-secondary)]">
-          Delete listing <span className="font-mono">{deleting?.vendorSku}</span> ({deleting?.vendorName})? Historical orders are preserved.
-        </p>
-      </Modal>
+        confirmLabel="Delete"
+        busy={deleteSubmit.pending}
+      />
     </div>
   );
 }

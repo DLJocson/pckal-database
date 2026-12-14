@@ -15,9 +15,10 @@ import { Modal } from '../../components/ui/Modal';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import type { VendorOrderDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SelectField, SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 const NEXT_STATUSES: Record<string, { value: string; label: string }[]> = {
   pending: [
@@ -43,14 +44,16 @@ function FulfillmentModal({
   const [status, setStatus] = useState('');
   const [carrierName, setCarrierName] = useState('');
   const [trackingNumber, setTrackingNumber] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run } = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setStatus('');
     setCarrierName('');
     setTrackingNumber('');
     setError(null);
+    setFieldErrors({});
   }, [order?.vendorOrderId]);
 
   const shipments = useApi(
@@ -65,34 +68,39 @@ function FulfillmentModal({
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
-    if (!status) {
-      setError('Choose a status transition.');
-      return;
-    }
-    if (needsTracking && (!carrierName.trim() || !trackingNumber.trim())) {
-      setError('Carrier name and tracking number are required when marking as shipped.');
-      return;
-    }
     setError(null);
-    setBusy(true);
-    try {
-      await vendorApi.updateOrderStatus(order.vendorOrderId, {
-        status: status as 'pending' | 'processing' | 'shipped' | 'completed' | 'cancelled',
-        carrierName: needsTracking ? carrierName.trim() : null,
-        trackingNumber: needsTracking ? trackingNumber.trim() : null,
-      });
-      showToast('success', `Suborder #${order.vendorOrderId} → ${status.replace(/_/g, ' ')}.`);
-      onUpdated();
-      onClose();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Status update failed.');
-    } finally {
-      setBusy(false);
+    setFieldErrors({});
+    const nextFieldErrors: Record<string, string> = {};
+    if (!status) {
+      nextFieldErrors.status = 'Choose a status transition.';
     }
-  };
+    if (needsTracking) {
+      if (!carrierName.trim()) nextFieldErrors.carrierName = 'Carrier name is required when marking as shipped.';
+      if (!trackingNumber.trim()) nextFieldErrors.trackingNumber = 'Tracking number is required when marking as shipped.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(Object.values(nextFieldErrors)[0]);
+      return;
+    }
 
-  const inputCls =
-    'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
+    await run(async () => {
+      try {
+        await vendorApi.updateOrderStatus(order.vendorOrderId, {
+          status: status as 'pending' | 'processing' | 'shipped' | 'completed' | 'cancelled',
+          carrierName: needsTracking ? carrierName.trim() : null,
+          trackingNumber: needsTracking ? trackingNumber.trim() : null,
+        });
+        showToast('success', `Suborder #${order.vendorOrderId} → ${status.replace(/_/g, ' ')}.`);
+        onUpdated();
+        onClose();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Status update failed.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
+  };
 
   return (
     <Modal
@@ -105,9 +113,9 @@ function FulfillmentModal({
         <>
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Close</button>
           {options.length > 0 && (
-            <button type="submit" form="fulfill-form" disabled={busy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Updating…' : 'Apply transition'}
-            </button>
+            <SubmitButton form="fulfill-form" pending={busy} pendingLabel="Updating…">
+              Apply transition
+            </SubmitButton>
           )}
         </>
       }
@@ -151,31 +159,41 @@ function FulfillmentModal({
 
         {options.length > 0 && (
           <form id="fulfill-form" onSubmit={handleSubmit} className="space-y-3 border-t border-[var(--pckal-border-1)] pt-4">
-            <div className="flex items-center justify-between gap-2">
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)]">Transition to *</label>
-              <DbBadge obj="sp_update_vendor_order_status" />
-            </div>
-            <div>
-              <select required value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls}>
-                <option value="">Select…</option>
-                {options.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label="Transition to"
+              required
+              labelAction={<DbBadge obj="sp_update_vendor_order_status" />}
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              error={fieldErrors.status}
+            >
+              <option value="">Select…</option>
+              {options.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </SelectField>
             {needsTracking && (
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Carrier name *</label>
-                  <input required value={carrierName} onChange={(e) => setCarrierName(e.target.value)} className={inputCls} placeholder="e.g. J&T Express" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Tracking number *</label>
-                  <input required value={trackingNumber} onChange={(e) => setTrackingNumber(e.target.value)} className={`${inputCls} font-mono`} placeholder="e.g. PH123456789" />
-                </div>
+                <TextInputField
+                  label="Carrier name"
+                  required
+                  value={carrierName}
+                  onChange={(e) => setCarrierName(e.target.value)}
+                  placeholder="e.g. J&T Express"
+                  error={fieldErrors.carrierName}
+                />
+                <TextInputField
+                  label="Tracking number"
+                  required
+                  mono
+                  value={trackingNumber}
+                  onChange={(e) => setTrackingNumber(e.target.value)}
+                  placeholder="e.g. PH123456789"
+                  error={fieldErrors.trackingNumber}
+                />
               </div>
             )}
-            {error && <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{error}</div>}
+            <FormErrorSummary error={error} />
           </form>
         )}
 

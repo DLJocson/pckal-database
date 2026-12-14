@@ -95,7 +95,7 @@ export function ProductDetailPage() {
           {p.variant && <div className="text-sm text-[var(--pckal-text-muted)] mt-0.5">{p.variant}</div>}
           {p.rating.reviewCount > 0 ? (
             <div className="flex items-center gap-1.5 mt-1.5">
-              <RatingStars value={Math.round(p.rating.average ?? 0)} size={14} />
+              <RatingStars value={p.rating.average ?? 0} size={14} label={`${p.brand} ${p.name} average rating`} />
               <span className="text-sm text-[var(--pckal-text-muted)]">
                 {p.rating.average?.toFixed(1)} average · {p.rating.reviewCount} review{p.rating.reviewCount === 1 ? '' : 's'}
               </span>
@@ -163,8 +163,10 @@ export function ProductDetailPage() {
               <div key={r.id} className="border-b border-[var(--pckal-border-1)] pb-3 last:border-0 text-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <RatingStars value={r.productRating} size={12} />
-                    {r.sellerRating != null && <RatingStars value={r.sellerRating} size={12} />}
+                    <RatingStars value={r.productRating} size={12} label={`${r.userName} product rating`} />
+                    {r.sellerRating != null && (
+                      <RatingStars value={r.sellerRating} size={12} label={`${r.userName} seller rating`} />
+                    )}
                     <span className="font-medium text-[var(--pckal-text-secondary)]">{r.userName}</span>
                   </div>
                   <span className="text-[11px] text-[var(--pckal-text-muted)]">{formatDate(r.createdAt)}</span>

@@ -1,22 +1,24 @@
 /*
     File: frontend/src/pages/vendor/VendorInventoryPage.tsx
     Target Object(s): GET /api/vendor/inventory, GET /api/vendor/inventory/:id/transactions, POST /api/vendor/inventory/:id/adjust
-    Description: Vendor inventory page — stock table (SKU, on-hand, threshold, listing status, last updated) with an adjust modal (restock / adjustment / return + signed quantity + reason) and a per-listing transaction-history modal backed by sp_adjust_inventory.
-    Prerequisites: frontend/src/api/api-endpoints.ts vendorApi, Modal.tsx, StatusBadge.tsx
+    Description: Vendor inventory page — DataTable of stock levels (SKU, on-hand, threshold, listing status, last updated) with an adjust modal using shared form primitives and a per-listing transaction-history modal backed by sp_adjust_inventory.
+    Prerequisites: frontend/src/api/api-endpoints.ts vendorApi, DataTable.tsx, Modal.tsx, FormField.tsx, StatusBadge.tsx
 */
 
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { History, PackagePlus } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDateTime } from '../../api/dto-mappers';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import type { InventoryRowDto, InventoryTransactionDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SelectField, SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onClose: () => void }) {
   const txns = useApi(
@@ -24,6 +26,43 @@ function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onCl
     [row?.vendorProductId],
   );
   const list: InventoryTransactionDto[] = txns.data ?? [];
+
+  const columns = useMemo<DataTableColumn<InventoryTransactionDto>[]>(
+    () => [
+      {
+        key: 'transactionDate',
+        header: 'Date',
+        render: (t) => <span className="text-[var(--pckal-text-muted)]">{formatDateTime(t.transactionDate)}</span>,
+      },
+      {
+        key: 'transactionType',
+        header: 'Type',
+        render: (t) => <StatusBadge status={t.transactionType} />,
+      },
+      {
+        key: 'quantityChange',
+        header: 'Change',
+        align: 'right',
+        numeric: true,
+        render: (t) => (
+          <span
+            className={`font-semibold ${
+              t.quantityChange >= 0 ? 'text-[var(--pckal-emerald-text)]' : 'text-[var(--pckal-danger-text)]'
+            }`}
+          >
+            {t.quantityChange > 0 ? `+${t.quantityChange}` : t.quantityChange}
+          </span>
+        ),
+      },
+      {
+        key: 'reason',
+        header: 'Reason',
+        align: 'left',
+        render: (t) => <span className="text-[var(--pckal-text-muted)] whitespace-normal">{t.reason ?? '—'}</span>,
+      },
+    ],
+    [],
+  );
 
   return (
     <Modal
@@ -36,37 +75,23 @@ function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onCl
         <span>Audited inventory movements</span>
         <DbBadge obj="Inventory_Transactions" />
       </div>
-      {txns.loading ? (
-        <SkeletonRows rows={4} cols={4} />
-      ) : txns.error ? (
+      {txns.error ? (
         <ErrorState error={txns.error} onRetry={txns.refetch} />
-      ) : list.length === 0 ? (
-        <div className="text-sm text-[var(--pckal-text-muted)] py-6 text-center">No inventory transactions recorded.</div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-xs">
-            <thead>
-              <tr className="text-left text-[11px] text-[var(--pckal-text-muted)]">
-                <th className="py-2 pr-3 font-semibold">Date</th>
-                <th className="py-2 pr-3 font-semibold">Type</th>
-                <th className="py-2 pr-3 font-semibold text-right">Change</th>
-                <th className="py-2 font-semibold">Reason</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((t) => (
-                <tr key={t.id} className="border-t border-[var(--pckal-border-1)]">
-                  <td className="py-2 pr-3 text-[var(--pckal-text-muted)]">{formatDateTime(t.transactionDate)}</td>
-                  <td className="py-2 pr-3"><StatusBadge status={t.transactionType} /></td>
-                  <td className={`py-2 pr-3 text-right font-mono font-semibold ${t.quantityChange >= 0 ? 'text-[var(--pckal-emerald-text)]' : 'text-[var(--pckal-danger-text)]'}`}>
-                    {t.quantityChange > 0 ? `+${t.quantityChange}` : t.quantityChange}
-                  </td>
-                  <td className="py-2 text-[var(--pckal-text-muted)]">{t.reason ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          rows={list}
+          loading={txns.loading}
+          loadingRows={4}
+          caption="Inventory transactions"
+          minWidthClass="min-w-[560px]"
+          rowKey={(t) => t.id}
+          empty={
+            <div className="text-sm text-[var(--pckal-text-muted)] py-6 text-center">
+              No inventory transactions recorded.
+            </div>
+          }
+        />
       )}
     </Modal>
   );
@@ -79,8 +104,9 @@ export function VendorInventoryPage() {
   const [txnType, setTxnType] = useState<'restock' | 'adjustment' | 'return'>('restock');
   const [qtyChange, setQtyChange] = useState('');
   const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run } = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const openAdjust = (row: InventoryRowDto) => {
     setAdjusting(row);
@@ -88,40 +114,133 @@ export function VendorInventoryPage() {
     setQtyChange('');
     setReason('');
     setError(null);
+    setFieldErrors({});
   };
 
   const handleAdjust = async (ev: FormEvent) => {
     ev.preventDefault();
     if (!adjusting) return;
+    setError(null);
+    setFieldErrors({});
     const change = Number(qtyChange);
     if (!Number.isInteger(change) || change === 0) {
-      setError('Enter a non-zero whole-number quantity change.');
+      const msg = 'Enter a non-zero whole-number quantity change.';
+      setFieldErrors({ quantityChange: msg });
+      setError(msg);
       return;
     }
     if (adjusting.quantityOnHand + change < 0) {
-      setError(`Resulting stock cannot go below 0 (current on hand: ${adjusting.quantityOnHand}).`);
+      const msg = `Resulting stock cannot go below 0 (current on hand: ${adjusting.quantityOnHand}).`;
+      setFieldErrors({ quantityChange: msg });
+      setError(msg);
       return;
     }
-    setError(null);
-    setBusy(true);
-    try {
-      await vendorApi.adjustInventory(adjusting.vendorProductId, {
-        transactionType: txnType,
-        quantityChange: change,
-        reason: reason.trim() || undefined,
-      });
-      showToast('success', 'Inventory adjusted.');
-      setAdjusting(null);
-      inventory.refetch();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Adjustment rejected by the database.');
-    } finally {
-      setBusy(false);
-    }
+
+    await run(async () => {
+      try {
+        await vendorApi.adjustInventory(adjusting.vendorProductId, {
+          transactionType: txnType,
+          quantityChange: change,
+          reason: reason.trim() || undefined,
+        });
+        showToast('success', 'Inventory adjusted.');
+        setAdjusting(null);
+        inventory.refetch();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Adjustment rejected by the database.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
-  const inputCls =
-    'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
+  const columns = useMemo<DataTableColumn<InventoryRowDto>[]>(
+    () => [
+      {
+        key: 'product',
+        header: 'Product',
+        sortable: true,
+        sortValue: (row) => `${row.brand} ${row.productName}`,
+        render: (row) => (
+          <div className="font-medium text-[var(--pckal-text-primary)]">
+            {row.brand} {row.productName}
+          </div>
+        ),
+      },
+      {
+        key: 'vendorSku',
+        header: 'SKU',
+        sortable: true,
+        sortValue: (row) => row.vendorSku,
+        render: (row) => <span className="font-mono text-[var(--pckal-text-muted)]">{row.vendorSku}</span>,
+      },
+      {
+        key: 'quantityOnHand',
+        header: 'On hand',
+        align: 'right',
+        numeric: true,
+        sortable: true,
+        sortValue: (row) => row.quantityOnHand,
+        render: (row) => {
+          const low = row.quantityOnHand <= row.lowStockThreshold;
+          return (
+            <span className={`font-semibold ${low ? 'text-[var(--pckal-amber-text)]' : 'text-[var(--pckal-text-primary)]'}`}>
+              {row.quantityOnHand}
+              {row.quantityOnHand <= 0 && <span className="text-[var(--pckal-danger-text)]"> · out</span>}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'lowStockThreshold',
+        header: 'Threshold',
+        align: 'center',
+        numeric: true,
+        render: (row) => <span className="text-[var(--pckal-text-muted)]">{row.lowStockThreshold}</span>,
+      },
+      {
+        key: 'listingStatus',
+        header: 'Listing',
+        sortable: true,
+        sortValue: (row) => row.listingStatus,
+        render: (row) => <StatusBadge status={row.listingStatus} />,
+      },
+      {
+        key: 'updatedAt',
+        header: 'Updated',
+        sortable: true,
+        sortValue: (row) => row.updatedAt,
+        render: (row) => (
+          <span className="text-[var(--pckal-text-muted)]">{row.updatedAt ? formatDateTime(row.updatedAt) : '—'}</span>
+        ),
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        render: (row) => (
+          <div className="inline-flex gap-1">
+            <button
+              type="button"
+              onClick={() => openAdjust(row)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-[#9929EA] text-white hover:bg-[#8a1fd4]"
+            >
+              <PackagePlus className="w-3 h-3" /> Adjust
+            </button>
+            <button
+              type="button"
+              onClick={() => setHistoryFor(row)}
+              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]"
+              aria-label={`Transaction history for ${row.vendorSku}`}
+            >
+              <History className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [],
+  );
 
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
@@ -136,67 +255,19 @@ export function VendorInventoryPage() {
         </p>
       </div>
 
-      {inventory.loading ? (
-        <SkeletonRows rows={6} cols={5} />
-      ) : inventory.error ? (
+      {inventory.error ? (
         <ErrorState error={inventory.error} onRetry={inventory.refetch} />
-      ) : (inventory.data ?? []).length === 0 ? (
-        <EmptyState title="No inventory rows" hint="Create listings first — inventory rows appear automatically." />
       ) : (
-        <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-xs">
-              <thead>
-                <tr className="bg-[var(--pckal-surface-2)] text-left text-[11px] text-[var(--pckal-text-muted)]">
-                  <th className="px-4 py-2.5 font-semibold">Product</th>
-                  <th className="px-4 py-2.5 font-semibold">SKU</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">On hand</th>
-                  <th className="px-4 py-2.5 font-semibold text-center">Threshold</th>
-                  <th className="px-4 py-2.5 font-semibold">Listing</th>
-                  <th className="px-4 py-2.5 font-semibold">Updated</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(inventory.data ?? []).map((row) => {
-                  const low = row.quantityOnHand <= row.lowStockThreshold;
-                  return (
-                    <tr key={row.vendorProductId} className="border-t border-[var(--pckal-border-1)] hover:bg-[var(--pckal-hover)]">
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-[var(--pckal-text-primary)]">{row.brand} {row.productName}</div>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-[var(--pckal-text-muted)]">{row.vendorSku}</td>
-                      <td className={`px-4 py-3 text-right font-mono font-semibold ${low ? 'text-[var(--pckal-amber-text)]' : 'text-[var(--pckal-text-primary)]'}`}>
-                        {row.quantityOnHand}
-                        {row.quantityOnHand <= 0 && <span className="text-[var(--pckal-danger-text)]"> · out</span>}
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono text-[var(--pckal-text-muted)]">{row.lowStockThreshold}</td>
-                      <td className="px-4 py-3"><StatusBadge status={row.listingStatus} /></td>
-                      <td className="px-4 py-3 text-[var(--pckal-text-muted)]">{row.updatedAt ? formatDateTime(row.updatedAt) : '—'}</td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex gap-1">
-                          <button
-                            onClick={() => openAdjust(row)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-[#9929EA] text-white hover:bg-[#8a1fd4]"
-                          >
-                            <PackagePlus className="w-3 h-3" /> Adjust
-                          </button>
-                          <button
-                            onClick={() => setHistoryFor(row)}
-                            className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]"
-                            aria-label="Transaction history"
-                          >
-                            <History className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          columns={columns}
+          rows={inventory.data ?? []}
+          loading={inventory.loading}
+          caption="Vendor inventory"
+          minWidthClass="min-w-[820px]"
+          stickyLastColumn
+          rowKey={(row) => row.vendorProductId}
+          empty={<EmptyState title="No inventory rows" hint="Create listings first — inventory rows appear automatically." />}
+        />
       )}
 
       <Modal
@@ -207,10 +278,12 @@ export function VendorInventoryPage() {
         width="max-w-md"
         footer={
           <>
-            <button type="button" onClick={() => setAdjusting(null)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="submit" form="adjust-form" disabled={busy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Applying…' : 'Apply adjustment'}
+            <button type="button" onClick={() => setAdjusting(null)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
+              Cancel
             </button>
+            <SubmitButton form="adjust-form" pending={busy} pendingLabel="Applying…">
+              Apply adjustment
+            </SubmitButton>
           </>
         }
       >
@@ -221,34 +294,39 @@ export function VendorInventoryPage() {
               <DbBadge obj="trg_inventory_transaction_after_insert" />
             </div>
             <div className="text-xs text-[var(--pckal-text-muted)]">
-              Current on hand: <span className="font-mono font-semibold text-[var(--pckal-text-primary)]">{adjusting.quantityOnHand}</span>
+              Current on hand:{' '}
+              <span className="font-mono font-semibold text-[var(--pckal-text-primary)]">{adjusting.quantityOnHand}</span>
             </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Transaction type</label>
-              <select value={txnType} onChange={(e) => setTxnType(e.target.value as typeof txnType)} className={inputCls}>
-                <option value="restock">Restock (incoming shipment)</option>
-                <option value="return">Return (customer return)</option>
-                <option value="adjustment">Manual adjustment</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Quantity change *</label>
-              <input
-                required
-                type="number"
-                step="1"
-                value={qtyChange}
-                onChange={(e) => setQtyChange(e.target.value)}
-                className={`${inputCls} font-mono`}
-                placeholder="e.g. 25 or -3"
-              />
-              <div className="text-[10px] text-[var(--pckal-text-muted)] mt-1">Positive to add stock, negative to remove. Resulting stock cannot go below zero.</div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Reason</label>
-              <input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} placeholder="e.g. Supplier delivery PO-123" />
-            </div>
-            {error && <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{error}</div>}
+            <SelectField
+              label="Transaction type"
+              value={txnType}
+              onChange={(e) => setTxnType(e.target.value as typeof txnType)}
+              error={fieldErrors.transactionType}
+            >
+              <option value="restock">Restock (incoming shipment)</option>
+              <option value="return">Return (customer return)</option>
+              <option value="adjustment">Manual adjustment</option>
+            </SelectField>
+            <TextInputField
+              label="Quantity change"
+              required
+              type="number"
+              step="1"
+              mono
+              value={qtyChange}
+              onChange={(e) => setQtyChange(e.target.value)}
+              placeholder="e.g. 25 or -3"
+              hint="Positive to add stock, negative to remove. Resulting stock cannot go below zero."
+              error={fieldErrors.quantityChange}
+            />
+            <TextInputField
+              label="Reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. Supplier delivery PO-123"
+              error={fieldErrors.reason}
+            />
+            <FormErrorSummary error={error} />
           </form>
         )}
       </Modal>

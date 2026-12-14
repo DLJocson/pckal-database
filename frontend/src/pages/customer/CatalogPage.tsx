@@ -33,6 +33,7 @@ export function CatalogPage() {
   const [debouncedFilters, setDebouncedFilters] = useState({ brand: '', minPrice: '', maxPrice: '' });
   const [inStock, setInStock] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
+  const [compareType, setCompareType] = useState<'cpu' | 'gpu' | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -77,21 +78,28 @@ export function CatalogPage() {
   };
   const products = useApi(() => catalogApi.products(query), [JSON.stringify(query)]);
   const items = products.data?.items ?? [];
-  const selectedType = items.find((p) => p.id === compareIds[0])?.type;
 
-  const canSelectForCompare = (id: number, productType: string) => {
-    if (compareIds.includes(id)) return true;
-    if (!['cpu', 'gpu'].includes(productType)) return false;
-    if (compareIds.length >= 3) return false;
-    if (selectedType && selectedType !== productType) return false;
-    return true;
+  const getCompareDisabledReason = (id: number, productType: string): string | undefined => {
+    if (compareIds.includes(id)) return undefined;
+    if (productType !== 'cpu' && productType !== 'gpu') return 'Only CPUs and GPUs can be compared.';
+    if (compareIds.length >= 3) return 'You can compare up to 3 products at once.';
+    if (compareType && compareType !== productType) {
+      return `Only ${compareType.toUpperCase()} products can be compared together.`;
+    }
+    return undefined;
   };
 
   const toggleCompare = (id: number, productType: string) => {
-    if (!canSelectForCompare(id, productType)) return;
-    setCompareIds((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
-    );
+    if (getCompareDisabledReason(id, productType)) return;
+    setCompareIds((current) => {
+      const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+      if (next.length === 0) {
+        setCompareType(null);
+      } else if (!current.includes(id) && (productType === 'cpu' || productType === 'gpu')) {
+        setCompareType(productType);
+      }
+      return next;
+    });
   };
 
   const resetFilters = () => {
@@ -143,7 +151,10 @@ export function CatalogPage() {
         <div className="flex items-center gap-2">
           {compareIds.length > 0 && (
             <button
-              onClick={() => setCompareIds([])}
+              onClick={() => {
+                setCompareIds([]);
+                setCompareType(null);
+              }}
               className="px-2.5 py-1.5 rounded-md text-xs text-[var(--pckal-text-muted)] ring-1 ring-[var(--pckal-border-1)] bg-[var(--pckal-surface-1)] hover:bg-[var(--pckal-hover)]"
             >
               Clear
@@ -294,31 +305,21 @@ export function CatalogPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
               {items.map((product) => {
                 const selected = compareIds.includes(product.id);
-                const eligible = canSelectForCompare(product.id, product.type);
+                const disabledReason = getCompareDisabledReason(product.id, product.type);
                 const showCompare = product.type === 'cpu' || product.type === 'gpu';
                 return (
                   <ProductCard
                     key={product.id}
                     product={product}
-                    footerAction={
-                      showCompare ? (
-                        <button
-                          type="button"
-                          disabled={!eligible}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            toggleCompare(product.id, product.type);
-                          }}
-                          className={`px-2.5 py-1 rounded-md text-[10px] font-semibold ring-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                            selected
-                              ? 'bg-[#9929EA] text-white ring-[#9929EA]'
-                              : 'bg-[var(--pckal-surface-1)] text-[var(--pckal-text-secondary)] ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover)]'
-                          }`}
-                        >
-                          {selected ? 'Selected' : 'Compare'}
-                        </button>
-                      ) : undefined
+                    compare={
+                      showCompare
+                        ? {
+                            selected,
+                            disabled: Boolean(disabledReason),
+                            disabledReason,
+                            onToggle: () => toggleCompare(product.id, product.type),
+                          }
+                        : undefined
                     }
                   />
                 );

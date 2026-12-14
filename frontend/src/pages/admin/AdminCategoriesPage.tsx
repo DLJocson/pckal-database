@@ -9,12 +9,13 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
-import { Modal } from '../../components/ui/Modal';
+import { ConfirmModal, Modal } from '../../components/ui/Modal';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { showToast, toastError } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import type { AdminCategoryDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SelectField, SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 interface CategoryForm {
   name: string;
@@ -31,8 +32,10 @@ export function AdminCategoriesPage() {
   const [deleting, setDeleting] = useState<AdminCategoryDto | null>(null);
   const [form, setForm] = useState<CategoryForm>(EMPTY);
   const [initialForm, setInitialForm] = useState<CategoryForm>(EMPTY);
-  const [busy, setBusy] = useState(false);
+  const saveSubmit = useFormSubmit();
+  const deleteSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const parentOptions = useMemo(() => {
     const all = categories.data ?? [];
@@ -80,6 +83,7 @@ export function AdminCategoriesPage() {
     setForm(EMPTY);
     setInitialForm(EMPTY);
     setError(null);
+    setFieldErrors({});
     setCreating(true);
   };
 
@@ -89,6 +93,7 @@ export function AdminCategoriesPage() {
     setForm(nextForm);
     setInitialForm(nextForm);
     setError(null);
+    setFieldErrors({});
     setCreating(true);
   };
 
@@ -97,55 +102,54 @@ export function AdminCategoriesPage() {
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setError(null);
+    setFieldErrors({});
     if (!form.name.trim()) {
+      setFieldErrors({ name: 'Category name is required.' });
       setError('Category name is required.');
       return;
     }
     if (form.parentId === editing?.id) {
+      setFieldErrors({ parentId: 'A category cannot be its own parent.' });
       setError('A category cannot be its own parent.');
       return;
     }
-    setBusy(true);
-    try {
-      const body = {
-        name: form.name.trim(),
-        parentId: form.parentId,
-        description: form.description.trim() || null,
-      };
-      if (editing) {
-        await adminApi.categories.update(editing.id, body);
-        showToast('success', 'Category updated.');
-      } else {
-        await adminApi.categories.create(body);
-        showToast('success', 'Category created.');
+    await saveSubmit.run(async () => {
+      try {
+        const body = {
+          name: form.name.trim(),
+          parentId: form.parentId,
+          description: form.description.trim() || null,
+        };
+        if (editing) {
+          await adminApi.categories.update(editing.id, body);
+          showToast('success', 'Category updated.');
+        } else {
+          await adminApi.categories.create(body);
+          showToast('success', 'Category created.');
+        }
+        setCreating(false);
+        categories.refetch();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not save category.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
       }
-      setCreating(false);
-      categories.refetch();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save category.');
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleDelete = async () => {
     if (!deleting) return;
-    setBusy(true);
-    try {
-      await adminApi.categories.delete(deleting.id);
-      showToast('success', 'Category deleted.');
-      setDeleting(null);
-      categories.refetch();
-    } catch (err) {
-      toastError(err, 'Could not delete category (it may have children or products).');
-    } finally {
-      setBusy(false);
-    }
+    await deleteSubmit.run(async () => {
+      try {
+        await adminApi.categories.delete(deleting.id);
+        showToast('success', 'Category deleted.');
+        setDeleting(null);
+        categories.refetch();
+      } catch (err) {
+        toastError(err, 'Could not delete category (it may have children or products).');
+      }
+    });
   };
-
-  const inputCls =
-    'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
-  const labelCls = 'block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5';
 
   return (
     <div className="pckal-view-enter max-w-[1000px] mx-auto px-4 lg:px-6 py-6">
@@ -218,56 +222,54 @@ export function AdminCategoriesPage() {
         footer={
           <>
             <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="submit" form="category-form" disabled={busy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Saving…' : editing ? 'Save changes' : 'Create category'}
-            </button>
+            <SubmitButton form="category-form" pending={saveSubmit.pending} pendingLabel="Saving…">
+              {editing ? 'Save changes' : 'Create category'}
+            </SubmitButton>
           </>
         }
       >
         <form id="category-form" onSubmit={handleSubmit} className="space-y-3.5">
-          <div>
-            <label className={labelCls}>Name *</label>
-            <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputCls} />
-          </div>
-          <div>
-            <label className={labelCls}>Parent category</label>
-            <select
-              value={form.parentId ?? ''}
-              onChange={(e) => setForm({ ...form, parentId: e.target.value ? Number(e.target.value) : null })}
-              className={inputCls}
-            >
-              <option value="">— Top level —</option>
-              {parentOptions.map((c) => (
-                <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ${c.name}` : c.name}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={labelCls}>Description</label>
-            <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={inputCls} />
-          </div>
-          {error && <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{error}</div>}
+          <TextInputField
+            label="Name"
+            required
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            error={fieldErrors.name}
+          />
+          <SelectField
+            label="Parent category"
+            value={form.parentId ?? ''}
+            onChange={(e) => setForm({ ...form, parentId: e.target.value ? Number(e.target.value) : null })}
+            error={fieldErrors.parentId}
+          >
+            <option value="">— Top level —</option>
+            {parentOptions.map((c) => (
+              <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ${c.name}` : c.name}</option>
+            ))}
+          </SelectField>
+          <TextInputField
+            label="Description"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            error={fieldErrors.description}
+          />
+          <FormErrorSummary error={error} />
         </form>
       </Modal>
 
-      <Modal
+      <ConfirmModal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
+        onConfirm={handleDelete}
         title="Delete category"
-        width="max-w-md"
-        footer={
+        message={
           <>
-            <button type="button" onClick={() => setDeleting(null)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="button" onClick={handleDelete} disabled={busy} className="px-4 py-1.5 rounded-md bg-[var(--pckal-danger-text)] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Deleting…' : 'Delete'}
-            </button>
+            Delete <span className="font-medium">{deleting?.name}</span>? Fails if it has child categories or products.
           </>
         }
-      >
-        <p className="text-sm text-[var(--pckal-text-secondary)]">
-          Delete <span className="font-medium">{deleting?.name}</span>? Fails if it has child categories or products.
-        </p>
-      </Modal>
+        confirmLabel="Delete"
+        busy={deleteSubmit.pending}
+      />
     </div>
   );
 }

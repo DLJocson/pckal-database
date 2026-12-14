@@ -13,9 +13,11 @@ import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
 import { formatPHP, paymentMethodLabel } from '../../api/dto-mappers';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
-import { ApiError, notifyCartChanged } from '../../api/api-client';
+import { notifyCartChanged } from '../../api/api-client';
 import type { CheckoutRequest, OrderSummaryDto, PaymentMethod } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SubmitButton, TextareaField, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 const PAYMENT_OPTIONS: { value: PaymentMethod; hint: string }[] = [
   { value: 'simulated_card', hint: 'Visa / Mastercard / debit — processed instantly' },
@@ -31,8 +33,9 @@ export function CheckoutPage() {
   const [addressTouched, setAddressTouched] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('simulated_card');
   const [reference, setReference] = useState('');
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run } = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<OrderSummaryDto | null>(null);
 
   useEffect(() => {
@@ -46,22 +49,29 @@ export function CheckoutPage() {
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setError(null);
-    setBusy(true);
-    try {
-      const body: CheckoutRequest = {
-        shippingAddress: address.trim(),
-        paymentMethod,
-        transactionReference: reference.trim() || null,
-      };
-      const summary = await checkoutApi.checkout(body);
-      notifyCartChanged();
-      setResult(summary);
-      cart.refetch();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Checkout failed. Please try again.');
-    } finally {
-      setBusy(false);
+    setFieldErrors({});
+    if (!address.trim()) {
+      setFieldErrors({ shippingAddress: 'Shipping address is required.' });
+      setError('Please enter a shipping address.');
+      return;
     }
+    await run(async () => {
+      try {
+        const body: CheckoutRequest = {
+          shippingAddress: address.trim(),
+          paymentMethod,
+          transactionReference: reference.trim() || null,
+        };
+        const summary = await checkoutApi.checkout(body);
+        notifyCartChanged();
+        setResult(summary);
+        cart.refetch();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Checkout failed. Please try again.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
   if (result) {
@@ -123,8 +133,8 @@ export function CheckoutPage() {
         <form onSubmit={handleSubmit} className="grid md:grid-cols-[1fr_320px] gap-5 items-start">
           <div className="space-y-5">
             <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4">
-              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] mb-2">Shipping address</div>
-              <textarea
+              <TextareaField
+                label="Shipping address"
                 required
                 rows={3}
                 value={address}
@@ -133,13 +143,15 @@ export function CheckoutPage() {
                   setAddress(e.target.value);
                 }}
                 placeholder="Street, barangay, city, province, postal code"
-                className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]"
+                error={fieldErrors.shippingAddress}
+                hint={
+                  !user?.address ? (
+                    <span>
+                      Tip: save an address in your <Link to="/profile" className="text-[var(--pckal-accent-text)]">profile</Link> to prefill this.
+                    </span>
+                  ) : undefined
+                }
               />
-              {!user?.address && (
-                <div className="text-[11px] text-[var(--pckal-text-muted)] mt-1.5">
-                  Tip: save an address in your <Link to="/profile" className="text-[var(--pckal-accent-text)]">profile</Link> to prefill this.
-                </div>
-              )}
             </div>
 
             <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4">
@@ -171,19 +183,17 @@ export function CheckoutPage() {
                   </label>
                 ))}
               </div>
-              <input
+              <TextInputField
+                label="Transaction / reference number (optional)"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                placeholder="Transaction / reference number (optional)"
-                className="mt-3 w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]"
+                placeholder="e.g. TXN-123456"
+                error={fieldErrors.transactionReference}
+                containerClassName="mt-3"
               />
             </div>
 
-            {error && (
-              <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
-                {error}
-              </div>
-            )}
+            <FormErrorSummary error={error} />
           </div>
 
           <aside className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4 sticky top-[calc(var(--pckal-header-h)+1rem)]">
@@ -207,13 +217,15 @@ export function CheckoutPage() {
               <span>Total</span>
               <span className="font-mono">{formatPHP(data.grandTotal)}</span>
             </div>
-            <button
-              type="submit"
-              disabled={busy || address.trim().length === 0}
-              className="mt-4 w-full py-2.5 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4] disabled:opacity-50"
+            <SubmitButton
+              pending={busy}
+              pendingLabel="Placing order…"
+              disabled={address.trim().length === 0}
+              size="md"
+              className="mt-4 w-full"
             >
-              {busy ? 'Placing order…' : `Place order · ${formatPHP(data.grandTotal)}`}
-            </button>
+              {`Place order · ${formatPHP(data.grandTotal)}`}
+            </SubmitButton>
             <button
               type="button"
               onClick={() => navigate('/cart')}

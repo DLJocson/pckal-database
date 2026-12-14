@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { Download, FileBarChart } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
-import { DataTable } from '../../components/ui/DataTable';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -58,22 +58,36 @@ export function AdminReportsPage() {
     [report],
   );
 
-  const tableColumns = useMemo(
+  const tableColumns = useMemo<DataTableColumn<Record<string, unknown>>[]>(
     () =>
-      columns.map((col) => ({
-        key: col,
-        header: col,
-        render: (row: Record<string, unknown>) => {
-          const v = row[col];
-          if (v == null) return '—';
-          if (typeof v === 'number') {
-            return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
-          }
-          if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-          return String(v);
-        },
-      })),
-    [columns],
+      columns.map((col) => {
+        const isNumericCol =
+          rows.length > 0 &&
+          rows.some((r) => typeof r[col] === 'number') &&
+          rows.every((r) => r[col] == null || typeof r[col] === 'number');
+        return {
+          key: col,
+          header: col,
+          numeric: isNumericCol,
+          align: isNumericCol ? 'right' : 'left',
+          sortable: true,
+          sortValue: (row) => {
+            const v = row[col];
+            if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
+            return v == null ? null : String(v);
+          },
+          render: (row) => {
+            const v = row[col];
+            if (v == null) return '—';
+            if (typeof v === 'number') {
+              return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
+            }
+            if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+            return String(v);
+          },
+        };
+      }),
+    [columns, rows],
   );
 
   const handleExport = async () => {
@@ -136,6 +150,8 @@ export function AdminReportsPage() {
           <DataTable
             columns={tableColumns}
             rows={rows}
+            caption={activeMeta?.label ?? report}
+            pageSize={25}
             rowKey={(row, i) => String(row[columns[0]] ?? i)}
           />
         </>

@@ -60,7 +60,7 @@ export function VendorStorefrontPage() {
                 <StatusBadge status={v.status} />
                 {s.rating.sellerRatingCount > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-xs text-[var(--pckal-text-muted)]">
-                    <RatingStars value={Math.round(s.rating.averageSellerRating ?? 0)} size={12} />
+                    <RatingStars value={s.rating.averageSellerRating ?? 0} size={12} label={`${v.storeName} seller rating`} />
                     {s.rating.averageSellerRating?.toFixed(1)} ({s.rating.sellerRatingCount} reviews)
                   </span>
                 ) : (
@@ -121,7 +121,7 @@ export function VendorStorefrontPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-[var(--pckal-text-secondary)]">{r.userName}</span>
-                  {r.sellerRating != null && <RatingStars value={r.sellerRating} size={11} />}
+                  {r.sellerRating != null && <RatingStars value={r.sellerRating} size={11} label={`${r.userName} seller rating`} />}
                 </div>
                 <span className="text-[11px] text-[var(--pckal-text-muted)]">{formatDate(r.createdAt)}</span>
               </div>

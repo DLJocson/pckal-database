@@ -1,22 +1,24 @@
 /*
     File: frontend/src/pages/vendor/VendorPromotionsPage.tsx
     Target Object(s): GET/POST/PATCH/DELETE /api/vendor/promotions
-    Description: Vendor promotions CRUD — create/edit modal targeting a vendor listing (vendorProductId) with fixed_amount or percentage type, value, and date window; list shows active/upcoming/expired state badges.
-    Prerequisites: frontend/src/api/api-endpoints.ts vendorApi, Modal.tsx, StatusBadge.tsx
+    Description: Vendor promotions CRUD — DataTable with state filters, create/edit modal using shared form primitives, and delete confirmation.
+    Prerequisites: frontend/src/api/api-endpoints.ts vendorApi, DataTable.tsx, Modal.tsx, FormField.tsx, StatusBadge.tsx
 */
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDate, formatPHP } from '../../api/dto-mappers';
-import { Modal } from '../../components/ui/Modal';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
+import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
 import type { VendorListingDto, VendorPromotionDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
+import { SelectField, SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
 
 interface PromoForm {
   vendorProductId: number | null;
@@ -36,8 +38,10 @@ export function VendorPromotionsPage() {
   const [deleting, setDeleting] = useState<VendorPromotionDto | null>(null);
   const [form, setForm] = useState<PromoForm>(EMPTY);
   const [initialForm, setInitialForm] = useState<PromoForm>(EMPTY);
-  const [busy, setBusy] = useState(false);
+  const saveSubmit = useFormSubmit();
+  const deleteSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<'all' | 'active' | 'upcoming' | 'expired'>('all');
 
   const activeListings = useMemo(
@@ -50,6 +54,7 @@ export function VendorPromotionsPage() {
     setForm(EMPTY);
     setInitialForm(EMPTY);
     setError(null);
+    setFieldErrors({});
     setCreating(true);
   };
 
@@ -65,80 +70,166 @@ export function VendorPromotionsPage() {
     setForm(nextForm);
     setInitialForm(nextForm);
     setError(null);
+    setFieldErrors({});
     setCreating(true);
   };
 
   const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
-  const listingLabel = (id: number) => {
-    const l = (listings.data ?? []).find((x) => x.vendorProductId === id) as VendorListingDto | undefined;
-    return l ? `${l.brand} ${l.productName} (${l.vendorSku})` : `Listing #${id}`;
-  };
+  const listingLabel = useCallback(
+    (id: number) => {
+      const l = (listings.data ?? []).find((x) => x.vendorProductId === id) as VendorListingDto | undefined;
+      return l ? `${l.brand} ${l.productName} (${l.vendorSku})` : `Listing #${id}`;
+    },
+    [listings.data],
+  );
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
     setError(null);
+    setFieldErrors({});
+    const nextFieldErrors: Record<string, string> = {};
     if (form.vendorProductId == null) {
-      setError('Choose a listing to promote.');
-      return;
+      nextFieldErrors.vendorProductId = 'Choose a listing to promote.';
     }
     const value = Number(form.value);
     if (!Number.isFinite(value) || value <= 0) {
-      setError('Value must be a positive number.');
+      nextFieldErrors.value = 'Value must be a positive number.';
+    } else if (form.type === 'percentage' && value > 100) {
+      nextFieldErrors.value = 'Percentage discounts cannot exceed 100%.';
+    }
+    if (!form.startDate) {
+      nextFieldErrors.startDate = 'Start date is required.';
+    }
+    if (!form.endDate) {
+      nextFieldErrors.endDate = 'End date is required.';
+    } else if (form.startDate && form.endDate < form.startDate) {
+      nextFieldErrors.endDate = 'End date must be on or after the start date.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setError(Object.values(nextFieldErrors)[0]);
       return;
     }
-    if (form.type === 'percentage' && value > 100) {
-      setError('Percentage discounts cannot exceed 100%.');
-      return;
-    }
-    if (!form.startDate || !form.endDate || form.endDate < form.startDate) {
-      setError('End date must be on or after the start date.');
-      return;
-    }
-    setBusy(true);
-    try {
-      const body = {
-        vendorProductId: form.vendorProductId,
-        type: form.type,
-        value,
-        startDate: form.startDate,
-        endDate: form.endDate,
-      };
-      if (editing) {
-        await vendorApi.updatePromotion(editing.id, body);
-        showToast('success', 'Promotion updated.');
-      } else {
-        await vendorApi.createPromotion(body);
-        showToast('success', 'Promotion created.');
+
+    await saveSubmit.run(async () => {
+      try {
+        const body = {
+          vendorProductId: form.vendorProductId!,
+          type: form.type,
+          value,
+          startDate: form.startDate,
+          endDate: form.endDate,
+        };
+        if (editing) {
+          await vendorApi.updatePromotion(editing.id, body);
+          showToast('success', 'Promotion updated.');
+        } else {
+          await vendorApi.createPromotion(body);
+          showToast('success', 'Promotion created.');
+        }
+        setCreating(false);
+        promos.refetch();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not save promotion.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
       }
-      setCreating(false);
-      promos.refetch();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save promotion.');
-    } finally {
-      setBusy(false);
-    }
+    });
   };
 
   const handleDelete = async () => {
     if (!deleting) return;
-    setBusy(true);
-    try {
-      await vendorApi.deletePromotion(deleting.id);
-      showToast('success', 'Promotion deleted.');
-      setDeleting(null);
-      promos.refetch();
-    } catch (err) {
-      toastError(err, 'Could not delete promotion.');
-    } finally {
-      setBusy(false);
-    }
+    await deleteSubmit.run(async () => {
+      try {
+        await vendorApi.deletePromotion(deleting.id);
+        showToast('success', 'Promotion deleted.');
+        setDeleting(null);
+        promos.refetch();
+      } catch (err) {
+        toastError(err, 'Could not delete promotion.');
+      }
+    });
   };
 
-  const inputCls =
-    'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
+  const list = useMemo(
+    () => (promos.data ?? []).filter((p) => filter === 'all' || p.state === filter),
+    [promos.data, filter],
+  );
 
-  const list = (promos.data ?? []).filter((p) => filter === 'all' || p.state === filter);
+  const columns = useMemo<DataTableColumn<VendorPromotionDto>[]>(
+    () => [
+      {
+        key: 'productName',
+        header: 'Listing',
+        sortable: true,
+        sortValue: (p) => p.productName,
+        render: (p) => (
+          <div>
+            <div className="font-medium text-[var(--pckal-text-primary)]">{p.productName}</div>
+            <div className="text-[10px] text-[var(--pckal-text-muted)]">{listingLabel(p.vendorProductId)}</div>
+          </div>
+        ),
+      },
+      {
+        key: 'value',
+        header: 'Discount',
+        align: 'right',
+        numeric: true,
+        sortable: true,
+        sortValue: (p) => p.value,
+        render: (p) => (
+          <span className="font-semibold text-[var(--pckal-gold-text)]">
+            {p.type === 'percentage' ? `${p.value}%` : formatPHP(p.value)}
+          </span>
+        ),
+      },
+      {
+        key: 'startDate',
+        header: 'Window',
+        sortable: true,
+        sortValue: (p) => p.startDate,
+        render: (p) => (
+          <span className="text-[var(--pckal-text-muted)]">
+            {formatDate(p.startDate)} → {formatDate(p.endDate)}
+          </span>
+        ),
+      },
+      {
+        key: 'state',
+        header: 'State',
+        sortable: true,
+        sortValue: (p) => p.state,
+        render: (p) => <StatusBadge status={p.state} />,
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        render: (p) => (
+          <div className="inline-flex gap-1">
+            <button
+              type="button"
+              onClick={() => openEdit(p)}
+              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]"
+              aria-label={`Edit promotion for ${p.productName}`}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleting(p)}
+              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-danger-text)]"
+              aria-label={`Delete promotion for ${p.productName}`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [listingLabel],
+  );
 
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
@@ -153,7 +244,11 @@ export function VendorPromotionsPage() {
             <DbBadge obj="fn_calculate_promotional_price" />
           </p>
         </div>
-        <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]"
+        >
           <Plus className="w-4 h-4" /> New promotion
         </button>
       </div>
@@ -162,6 +257,7 @@ export function VendorPromotionsPage() {
         {(['all', 'active', 'upcoming', 'expired'] as const).map((s) => (
           <button
             key={s}
+            type="button"
             onClick={() => setFilter(s)}
             className={`px-3 py-1.5 rounded-md text-xs font-medium ring-1 capitalize ${
               filter === s
@@ -174,55 +270,19 @@ export function VendorPromotionsPage() {
         ))}
       </div>
 
-      {promos.loading ? (
-        <SkeletonRows rows={5} cols={5} />
-      ) : promos.error ? (
+      {promos.error ? (
         <ErrorState error={promos.error} onRetry={promos.refetch} />
-      ) : list.length === 0 ? (
-        <EmptyState title="No promotions" hint="Create a promotion to discount one of your listings." />
       ) : (
-        <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-xs">
-              <thead>
-                <tr className="bg-[var(--pckal-surface-2)] text-left text-[11px] text-[var(--pckal-text-muted)]">
-                  <th className="px-4 py-2.5 font-semibold">Listing</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Discount</th>
-                  <th className="px-4 py-2.5 font-semibold">Window</th>
-                  <th className="px-4 py-2.5 font-semibold">State</th>
-                  <th className="px-4 py-2.5 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((p) => (
-                  <tr key={p.id} className="border-t border-[var(--pckal-border-1)] hover:bg-[var(--pckal-hover)]">
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-[var(--pckal-text-primary)]">{p.productName}</div>
-                      <div className="text-[10px] text-[var(--pckal-text-muted)]">{listingLabel(p.vendorProductId)}</div>
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold text-[var(--pckal-gold-text)]">
-                      {p.type === 'percentage' ? `${p.value}%` : formatPHP(p.value)}
-                    </td>
-                    <td className="px-4 py-3 text-[var(--pckal-text-muted)]">
-                      {formatDate(p.startDate)} → {formatDate(p.endDate)}
-                    </td>
-                    <td className="px-4 py-3"><StatusBadge status={p.state} /></td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex gap-1">
-                        <button onClick={() => openEdit(p)} className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]" aria-label="Edit promotion">
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button onClick={() => setDeleting(p)} className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-danger-text)]" aria-label="Delete promotion">
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          columns={columns}
+          rows={list}
+          loading={promos.loading}
+          caption="Vendor promotions"
+          minWidthClass="min-w-[860px]"
+          stickyLastColumn
+          rowKey={(p) => p.id}
+          empty={<EmptyState title="No promotions" hint="Create a promotion to discount one of your listings." />}
+        />
       )}
 
       <Modal
@@ -233,10 +293,12 @@ export function VendorPromotionsPage() {
         width="max-w-lg"
         footer={
           <>
-            <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="submit" form="promo-form" disabled={busy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Saving…' : editing ? 'Save changes' : 'Create promotion'}
+            <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
+              Cancel
             </button>
+            <SubmitButton form="promo-form" pending={saveSubmit.pending} pendingLabel="Saving…">
+              {editing ? 'Save changes' : 'Create promotion'}
+            </SubmitButton>
           </>
         }
       >
@@ -245,78 +307,79 @@ export function VendorPromotionsPage() {
             <DbBadge obj="Promotions" />
             <DbBadge obj={editing ? 'trg_promotion_before_update' : 'trg_promotion_before_insert'} />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Listing *</label>
-            <select
-              required
-              value={form.vendorProductId ?? ''}
-              onChange={(e) => setForm({ ...form, vendorProductId: e.target.value ? Number(e.target.value) : null })}
-              className={inputCls}
+          <SelectField
+            label="Listing"
+            required
+            value={form.vendorProductId ?? ''}
+            onChange={(e) => setForm({ ...form, vendorProductId: e.target.value ? Number(e.target.value) : null })}
+            error={fieldErrors.vendorProductId}
+          >
+            <option value="">Select a listing…</option>
+            {activeListings.map((l) => (
+              <option key={l.vendorProductId} value={l.vendorProductId}>
+                {l.brand} {l.productName} — {l.vendorSku} ({formatPHP(l.price)})
+              </option>
+            ))}
+          </SelectField>
+          <div className="grid grid-cols-2 gap-3">
+            <SelectField
+              label="Discount type"
+              value={form.type}
+              onChange={(e) => setForm({ ...form, type: e.target.value as PromoForm['type'] })}
+              error={fieldErrors.type}
             >
-              <option value="">Select a listing…</option>
-              {activeListings.map((l) => (
-                <option key={l.vendorProductId} value={l.vendorProductId}>
-                  {l.brand} {l.productName} — {l.vendorSku} ({formatPHP(l.price)})
-                </option>
-              ))}
-            </select>
+              <option value="percentage">Percentage (%)</option>
+              <option value="fixed_amount">Fixed amount (₱)</option>
+            </SelectField>
+            <TextInputField
+              label={form.type === 'percentage' ? 'Percent off (1–100)' : 'Amount off (₱)'}
+              required
+              type="number"
+              min="0.01"
+              max={form.type === 'percentage' ? '100' : undefined}
+              step="0.01"
+              mono
+              value={form.value}
+              onChange={(e) => setForm({ ...form, value: e.target.value })}
+              error={fieldErrors.value}
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Discount type</label>
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as PromoForm['type'] })} className={inputCls}>
-                <option value="percentage">Percentage (%)</option>
-                <option value="fixed_amount">Fixed amount (₱)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">
-                {form.type === 'percentage' ? 'Percent off (1–100)' : 'Amount off (₱)'}
-              </label>
-              <input
-                required
-                type="number"
-                min="0.01"
-                max={form.type === 'percentage' ? '100' : undefined}
-                step="0.01"
-                value={form.value}
-                onChange={(e) => setForm({ ...form, value: e.target.value })}
-                className={`${inputCls} font-mono`}
-              />
-            </div>
+            <TextInputField
+              label="Start date"
+              required
+              type="date"
+              value={form.startDate}
+              onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+              error={fieldErrors.startDate}
+            />
+            <TextInputField
+              label="End date"
+              required
+              type="date"
+              value={form.endDate}
+              onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+              error={fieldErrors.endDate}
+            />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">Start date *</label>
-              <input required type="date" value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} className={inputCls} />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5">End date *</label>
-              <input required type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} className={inputCls} />
-            </div>
-          </div>
-          {error && <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2">{error}</div>}
+          <FormErrorSummary error={error} />
         </form>
       </Modal>
 
-      <Modal
+      <ConfirmModal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
+        onConfirm={handleDelete}
         title="Delete promotion"
-        width="max-w-md"
-        footer={
+        message={
           <>
-            <button type="button" onClick={() => setDeleting(null)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
-            <button type="button" onClick={handleDelete} disabled={busy} className="px-4 py-1.5 rounded-md bg-[var(--pckal-danger-text)] text-white text-xs font-medium disabled:opacity-50">
-              {busy ? 'Deleting…' : 'Delete'}
-            </button>
+            Delete the promotion on <span className="font-medium">{deleting?.productName}</span>? The listing price
+            reverts to regular immediately.
           </>
         }
-      >
-        <p className="text-sm text-[var(--pckal-text-secondary)]">
-          Delete the promotion on <span className="font-medium">{deleting?.productName}</span>? The listing price reverts to regular immediately.
-        </p>
-      </Modal>
+        confirmLabel="Delete"
+        busy={deleteSubmit.pending}
+      />
     </div>
   );
 }

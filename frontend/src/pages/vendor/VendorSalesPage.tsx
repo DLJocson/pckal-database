@@ -58,7 +58,7 @@ export function VendorSalesPage() {
               value={s.avgSellerRating != null ? s.avgSellerRating.toFixed(1) : '—'}
               sub={s.sellerRatingCount > 0 ? (
                 <span className="inline-flex items-center gap-1">
-                  <RatingStars value={Math.round(s.avgSellerRating ?? 0)} size={10} /> {s.sellerRatingCount} review(s)
+                  <RatingStars value={s.avgSellerRating ?? 0} size={10} label="Average seller rating" /> {s.sellerRatingCount} review(s)
                 </span>
               ) : 'No reviews yet'}
             />

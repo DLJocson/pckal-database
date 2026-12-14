@@ -54,11 +54,11 @@ export function VendorRatingsPage() {
               </div>
               <div className="flex items-center gap-3 mt-2">
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--pckal-text-muted)]">
-                  Product <RatingStars value={r.productRating} size={12} />
+                  Product <RatingStars value={r.productRating} size={12} label={`${r.userName} product rating`} />
                 </span>
                 {r.sellerRating != null && (
                   <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--pckal-text-muted)]">
-                    Seller <RatingStars value={r.sellerRating} size={12} />
+                    Seller <RatingStars value={r.sellerRating} size={12} label={`${r.userName} seller rating`} />
                   </span>
                 )}
               </div>
