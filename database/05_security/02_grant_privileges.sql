@@ -4,7 +4,9 @@
     Description: GRANT statements that assign least-privilege database access to customer, vendor, administrator, reporting, and administrative roles.
     Prerequisites: database/05_security/01_create_mysql_roles.sql plus the schema and programmability objects that will receive privileges.
     Upgrade note: installs that previously granted schema-wide writes to 'pckal_app_readwrite'
-    must first run `REVOKE INSERT, UPDATE ON pckal_db.* FROM 'pckal_app_readwrite';` — GRANT
+    must re-run this file (it adds the required LOCK TABLES privilege for cart
+    SELECT ... FOR UPDATE locking reads) AND first run
+    `REVOKE INSERT, UPDATE ON pckal_db.* FROM 'pckal_app_readwrite';` — GRANT
     statements are additive and will not remove the legacy broad grant on their own.
 */
 

@@ -167,6 +167,12 @@ c:\Users\dljocson\Documents\GitHub\pckal-database
 │       ├── security_tests.sql
 │       └── transaction_tests.sql
 ├── docs
+│   ├── audits
+│   │   ├── backend-database-audit.md
+│   │   ├── backend-database-contract-baseline.md
+│   │   ├── frontend-backend-database-connectivity.md
+│   │   ├── integration-test-results.md
+│   │   └── sample-data-inventory.md
 │   ├── data_dictionary.pdf
 │   ├── execution_order.md
 │   └── project_proposal.pdf
@@ -178,18 +184,26 @@ c:\Users\dljocson\Documents\GitHub\pckal-database
 │   │   │   └── dto-mappers.ts
 │   │   ├── components
 │   │   │   ├── domain
+│   │   │   │   ├── DatabaseObjectExplorer.tsx
+│   │   │   │   ├── DatabaseSecurityReference.tsx
 │   │   │   │   ├── OfferCard.tsx
 │   │   │   │   ├── OrderStatusStepper.tsx
 │   │   │   │   ├── ProductCard.tsx
-│   │   │   │   └── RatingStars.tsx
+│   │   │   │   ├── RatingStars.tsx
+│   │   │   │   └── SqlQueryShowcase.tsx
 │   │   │   ├── layout
 │   │   │   │   ├── AppNavbar.tsx
+│   │   │   │   ├── ErrorBoundary.tsx
 │   │   │   │   ├── SqlLogDrawer.tsx
-│   │   │   │   └── WorkspaceSwitcherBanner.tsx
+│   │   │   │   ├── WorkspaceSwitcherBanner.tsx
+│   │   │   │   └── WorkspaceTabs.tsx
 │   │   │   └── ui
+│   │   │       ├── ActiveFilterBar.tsx
 │   │   │       ├── DataTable.tsx
 │   │   │       ├── DbBadge.tsx
 │   │   │       ├── EmptyState.tsx
+│   │   │       ├── FieldError.tsx
+│   │   │       ├── FormField.tsx
 │   │   │       ├── Modal.tsx
 │   │   │       ├── StatusBadge.tsx
 │   │   │       └── Toast.tsx
@@ -197,11 +211,14 @@ c:\Users\dljocson\Documents\GitHub\pckal-database
 │   │   │   ├── AuthContext.tsx
 │   │   │   ├── DebugContext.tsx
 │   │   │   └── ThemeContext.tsx
+│   │   ├── data
+│   │   │   └── databaseReference.ts
 │   │   ├── hooks
 │   │   │   └── useApi.ts
 │   │   ├── pages
 │   │   │   ├── admin
 │   │   │   │   ├── AdminCategoriesPage.tsx
+│   │   │   │   ├── AdminDatabasePage.tsx
 │   │   │   │   ├── AdminListingsPage.tsx
 │   │   │   │   ├── AdminProductsPage.tsx
 │   │   │   │   ├── AdminReportsPage.tsx

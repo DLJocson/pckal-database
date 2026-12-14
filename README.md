@@ -15,16 +15,17 @@ A full-stack marketplace for buying and selling computer parts, built as a norma
 
 ## Database Setup & Execution Order
 
-Run scripts in this exact order against your MySQL 8.0 instance (default port `3306`; this project was developed against `127.0.0.1:3307`):
+Run scripts in this exact order against your MySQL 8.0 instance (default port `3306`; this project was developed and verified against `127.0.0.1:3306` / MySQL Server 8.0.46):
 
 ```text
 01_schema/                          # CREATE DATABASE + 20 tables
 04_programmability/                 # functions/ → procedures/ → triggers/ → views/
-02_sample_data/run_all/00_seed_all_sample_data.sql   # 383-row baseline dataset
+02_sample_data/run_all/00_seed_all_sample_data.sql   # 1,044-row expanded idempotent dataset
 05_security/
   01_create_mysql_roles.sql         # MySQL roles (pckal_app_readonly, etc.)
-  02_grant_privileges.sql           # least-privilege GRANTs
+  02_grant_privileges.sql           # least-privilege GRANTs (see upgrade note inside)
   03_create_users.template.sql      # svc_pckal_* application accounts
+  04_revoke_privileges.sql          # offboarding only — do NOT run during setup
   05_audit_privileges.sql           # privilege audit report
 06_performance/indexes/             # catalog / inventory / orders-reporting indexes
 ```
@@ -32,8 +33,11 @@ Run scripts in this exact order against your MySQL 8.0 instance (default port `3
 **Important:**
 
 - **Skip `05_security/04_revoke_privileges.sql`** during setup — it is an offboarding script for deprovisioning accounts, not part of installation.
-- Run `02_sample_data/verification/00_check_schema_ready.sql` before seeding, and `01_verify_row_counts.sql` + `02_verify_referential_integrity.sql` afterward. Expected baseline: **383 rows across 20 tables, all `PASS`, zero orphans**.
-- Do not run both `02_sample_data/parts/*` and `run_all/00_seed_all_sample_data.sql` — they insert the same explicit IDs. Use the `run_all` master script (or the numbered parts, never both).
+- **Existing installs upgrading to the hardened grants:** after running `02_grant_privileges.sql`, run the one-time cleanup documented in that file's header comment (`REVOKE INSERT, UPDATE ON pckal_db.* FROM 'pckal_app_readwrite'` + `GRANT LOCK TABLES ON pckal_db.* TO 'pckal_app_readwrite'`). Fresh installs get the correct end state directly.
+- Stored procedures with `DEFINER='root'@'127.0.0.1'` and role-grant scripts must be executed with an administrative account (e.g. MySQL Workbench as `root`); the `dba_pckal` account lacks `SYSTEM_USER`/`ROLE_ADMIN`.
+- Run `02_sample_data/verification/00_check_schema_ready.sql` before seeding, and `01_verify_row_counts.sql` + `02_verify_referential_integrity.sql` afterward. Expected final dataset: **1,044 rows across 20 tables, all `PASS`, zero orphans**.
+- Do not run both `02_sample_data/parts/*` and `run_all/00_seed_all_sample_data.sql` — they insert the same explicit IDs. Use the `run_all` master script (or the numbered parts, never both). Re-running the master script is safe (idempotent).
+- Verification suites live in `database/08_tests/` (`schema_validation`, `constraint_tests`, `business_rule_tests`, `transaction_tests`, `security_tests`, `concurrency/`). `security_tests.sql` reads `mysql.*` privilege tables, so run it as an administrative user; expect **43/43 PASS** on a correctly hardened install.
 - To reset to a clean state, drop and recreate `pckal_db`, then re-run the pipeline above.
 
 ## Backend Setup
@@ -96,7 +100,7 @@ Built for live classroom demos — shows which database objects back each screen
 
 ## Seeded Demo Accounts
 
-All accounts use password **`Pckal#Demo2026`** (bcrypt `$2y$` hashes; fictional data only — not production credentials).
+The demo accounts below use password **`Pckal#Demo2026`** (bcrypt `$2y$` hashes; fictional data only — not production credentials).
 
 | Username          | Email                            | Role(s)                           | Notes                                                      |
 | ----------------- | -------------------------------- | --------------------------------- | ---------------------------------------------------------- |
@@ -106,13 +110,23 @@ All accounts use password **`Pckal#Demo2026`** (bcrypt `$2y$` hashes; fictional 
 | `pixelforge_rina` | rina.castillo@pixelforge.example | vendor                            | Vendor store: PixelForge Computers                         |
 | `admin_marco`     | marco.villanueva@pckal.example   | administrator                     | Admin console access                                       |
 
-Full account list (19 users, 10 vendors) is in `database/02_sample_data/parts/03_users_and_vendors.sql`.
+Full account/vendor definitions are in `database/02_sample_data/parts/03_users_and_vendors.sql`. The expanded dataset seeds **48 users and 15 vendors**; accounts `user_id` 20–48 carry unique synthetic password hashes for data volume (status coverage, review attribution) and are not login accounts — use the six accounts above for demos.
 
 ## Verification
 
 ```bash
-cd backend  && npm run build && npm test     # 68 integration tests
+cd backend  && npm run build && npm test     # 85 integration tests (real MySQL)
 cd frontend && npm run build                  # tsc strict + vite bundle
 ```
 
-The database can be validated at any time with `database/02_sample_data/verification/01_verify_row_counts.sql` and `02_verify_referential_integrity.sql` (expect 383 rows, zero orphans).
+The database can be validated at any time with `database/02_sample_data/verification/01_verify_row_counts.sql` and `02_verify_referential_integrity.sql` (expect 1,044 rows, zero orphans).
+
+## Audits & API Contract
+
+`docs/audits/` contains the verified engineering record:
+
+- `backend-database-contract-baseline.md` — authoritative REST contract (routes, DTOs, roles, DB objects per endpoint).
+- `backend-database-audit.md` — Prompt-1 backend/database audit findings and hardening.
+- `frontend-backend-database-connectivity.md` — Prompt-2 end-to-end connectivity matrix.
+- `integration-test-results.md` — automated + live smoke-test evidence.
+- `sample-data-inventory.md` — per-table row counts and integrity results for the 1,044-row dataset.
