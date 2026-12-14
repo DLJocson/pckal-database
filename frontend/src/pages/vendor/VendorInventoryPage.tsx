@@ -42,6 +42,8 @@ function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onCl
     >
       {txns.loading ? (
         <SkeletonRows rows={4} cols={4} />
+      ) : txns.error ? (
+        <ErrorState error={txns.error} onRetry={txns.refetch} />
       ) : list.length === 0 ? (
         <div className="text-sm text-[var(--pckal-text-muted)] py-6 text-center">No inventory transactions recorded.</div>
       ) : (
@@ -100,6 +102,10 @@ export function VendorInventoryPage() {
       setError('Enter a non-zero whole-number quantity change.');
       return;
     }
+    if (adjusting.quantityOnHand + change < 0) {
+      setError(`Resulting stock cannot go below 0 (current on hand: ${adjusting.quantityOnHand}).`);
+      return;
+    }
     setError(null);
     setBusy(true);
     try {
@@ -124,7 +130,16 @@ export function VendorInventoryPage() {
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Inventory <DbBadge obj="Inventory" className="ml-2 align-middle" /> <DbBadge obj="Inventory_Transactions" className="ml-2 align-middle" /> <DbBadge obj="vw_low_stock_inventory" className="ml-2 align-middle" /> <DbBadge obj="sp_adjust_inventory" className="ml-2 align-middle" /> <DbBadge obj="trg_inventory_transaction_after_insert" className="ml-2 align-middle" /></h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+          Inventory
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="Inventory" />
+            <DbBadge obj="Inventory_Transactions" />
+            <DbBadge obj="vw_low_stock_inventory" />
+            <DbBadge obj="sp_adjust_inventory" />
+            <DbBadge obj="trg_inventory_transaction_after_insert" />
+          </span>
+        </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Stock levels across your listings. Adjustments are recorded in the transaction log.
         </p>

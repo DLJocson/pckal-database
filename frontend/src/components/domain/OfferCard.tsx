@@ -87,6 +87,7 @@ export function OfferCard({
           {offer.hasPromotion && <DbBadge obj="fn_calculate_promotional_price" className="ml-1.5" />}
         </span>
         <button
+          type="button"
           disabled={outOfStock || adding}
           onClick={handleAdd}
           className="text-xs px-3 py-1.5 rounded-md bg-[#9929EA] text-white font-medium hover:bg-[#8a1fd4] disabled:bg-[#9929EA]/30 disabled:cursor-not-allowed"

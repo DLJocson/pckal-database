@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/components/domain/OrderStatusStepper.tsx, Modal.tsx, RatingStars.tsx; /api/orders/:id, /api/order-items/:id/reviews
 */
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Truck } from 'lucide-react';
 import { ordersApi, reviewsApi } from '../../api/api-endpoints';
@@ -37,6 +37,15 @@ function ReviewModal({
   const [reviewText, setReviewText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setProductRating(0);
+      setSellerRating(0);
+      setReviewText('');
+      setError(null);
+    }
+  }, [item.orderItemId, open]);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -170,7 +179,7 @@ export function OrderDetailPage() {
   if (order.error || !o) {
     return (
       <div className="max-w-5xl mx-auto px-4 lg:px-6 py-6">
-        <ErrorState error={order.error ?? new Error('Order not found')} />
+        <ErrorState error={order.error ?? new Error('Order not found')} onRetry={order.refetch} />
       </div>
     );
   }
@@ -186,7 +195,14 @@ export function OrderDetailPage() {
 
       <div className="flex items-start justify-between gap-4 mb-5 flex-wrap">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] font-mono">Order #{o.id} <DbBadge obj="Orders" className="ml-2 align-middle" /> <DbBadge obj="Vendor_Orders" className="ml-2 align-middle" /> <DbBadge obj="Shipments" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] font-mono">
+            Order #{o.id}
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle font-sans">
+              <DbBadge obj="Orders" />
+              <DbBadge obj="Vendor_Orders" />
+              <DbBadge obj="Shipments" />
+            </span>
+          </h1>
           <div className="text-xs text-[var(--pckal-text-muted)] mt-1">
             Placed {formatDateTime(o.orderDate)} · Ship to: {o.shippingAddress}
             {o.completionDate && ` · Completed ${formatDate(o.completionDate)}`}

@@ -49,19 +49,23 @@ export function AdminUsersPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<AdminUserDto | null>(null);
   const [form, setForm] = useState<UserForm>(EMPTY);
+  const [initialForm, setInitialForm] = useState<UserForm>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY);
+    setInitialForm(EMPTY);
     setError(null);
     setCreating(true);
   };
 
   const openEdit = (u: AdminUserDto) => {
     setEditing(u);
-    setForm({
+    const nextForm: UserForm = {
       username: u.username,
       email: u.email,
       password: '',
@@ -70,7 +74,9 @@ export function AdminUsersPage() {
       address: u.address ?? '',
       status: (['active', 'suspended', 'deactivated'].includes(u.status) ? u.status : 'active') as UserForm['status'],
       roles: u.roles.length ? u.roles : ['customer'],
-    });
+    };
+    setForm(nextForm);
+    setInitialForm(nextForm);
     setError(null);
     setCreating(true);
   };
@@ -150,7 +156,14 @@ export function AdminUsersPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Users <DbBadge obj="Users" className="ml-2 align-middle" /> <DbBadge obj="User_Roles" className="ml-2 align-middle" /> <DbBadge obj="Roles" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Users
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="Users" />
+              <DbBadge obj="User_Roles" />
+              <DbBadge obj="Roles" />
+            </span>
+          </h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">All platform accounts and their role assignments.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -222,7 +235,7 @@ export function AdminUsersPage() {
             <DbBadge obj="User_Roles" /> <DbBadge obj="Roles" />
           </>
         }
-        dirty={form.fullName.length > 0 || form.password.length > 0}
+        dirty={isDirty}
         width="max-w-xl"
         footer={
           <>

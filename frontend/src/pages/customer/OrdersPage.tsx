@@ -65,7 +65,7 @@ export function OrdersPage() {
                       {o.payment && <StatusBadge status={o.payment.status} />}
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge status={o.status === 'completed' ? 'completed' : o.status} />
+                      <StatusBadge status={o.status} />
                       <div className="text-[10px] text-[var(--pckal-text-muted)] mt-0.5">
                         {o.completionDate ? `Completed ${formatDate(o.completionDate)}` : 'In progress'}
                       </div>

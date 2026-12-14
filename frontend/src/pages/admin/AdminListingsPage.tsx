@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/api/api-endpoints.ts adminApi.listings, Modal.tsx, StatusBadge.tsx
 */
 
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
@@ -31,21 +31,32 @@ export function AdminListingsPage() {
   const [editing, setEditing] = useState<AdminListingDto | null>(null);
   const [deleting, setDeleting] = useState<AdminListingDto | null>(null);
   const [form, setForm] = useState<ListingForm | null>(null);
+  const [initialForm, setInitialForm] = useState<ListingForm | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vendorFilter, setVendorFilter] = useState('');
 
   const openEdit = (l: AdminListingDto) => {
     setEditing(l);
-    setForm({
+    const nextForm: ListingForm = {
       vendorSku: l.vendorSku,
       price: String(l.price),
       status: (['active', 'inactive', 'discontinued'].includes(l.status) ? l.status : 'active') as ListingForm['status'],
       quantityOnHand: String(l.quantityOnHand),
       lowStockThreshold: String(l.lowStockThreshold),
-    });
+    };
+    setForm(nextForm);
+    setInitialForm(nextForm);
     setError(null);
   };
+
+  const closeEdit = () => {
+    setEditing(null);
+    setForm(null);
+    setInitialForm(null);
+  };
+
+  const isDirty = form != null && initialForm != null && JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -72,8 +83,7 @@ export function AdminListingsPage() {
         lowStockThreshold: threshold,
       });
       showToast('success', 'Listing updated.');
-      setEditing(null);
-      setForm(null);
+      closeEdit();
       listings.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update listing.');
@@ -100,15 +110,25 @@ export function AdminListingsPage() {
   const inputCls =
     'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
 
-  const vendors = [...new Set((listings.data ?? []).map((l) => l.vendorName))].sort();
-  const rows = (listings.data ?? []).filter(
-    (l) => !vendorFilter || l.vendorName === vendorFilter,
+  const vendors = useMemo(
+    () => [...new Set((listings.data ?? []).map((l) => l.vendorName))].sort(),
+    [listings.data],
+  );
+  const rows = useMemo(
+    () => (listings.data ?? []).filter((l) => !vendorFilter || l.vendorName === vendorFilter),
+    [listings.data, vendorFilter],
   );
 
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Listings <DbBadge obj="Vendor_Products" className="ml-2 align-middle" /> <DbBadge obj="Inventory" className="ml-2 align-middle" /></h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+          Listings
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="Vendor_Products" />
+            <DbBadge obj="Inventory" />
+          </span>
+        </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Every vendor listing across the marketplace.</p>
       </div>
 
@@ -177,7 +197,7 @@ export function AdminListingsPage() {
 
       <Modal
         open={editing !== null && form !== null}
-        onClose={() => { setEditing(null); setForm(null); }}
+        onClose={closeEdit}
         title={
           editing ? (
             <>
@@ -186,15 +206,15 @@ export function AdminListingsPage() {
             </>
           ) : (
             <>
-              New listing <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
+              Edit listing <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
             </>
           )
         }
-        dirty={form?.vendorSku.length ? true : false}
+        dirty={isDirty}
         width="max-w-lg"
         footer={
           <>
-            <button type="button" onClick={() => { setEditing(null); setForm(null); }} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
+            <button type="button" onClick={closeEdit} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
             <button type="submit" form="admin-listing-form" disabled={busy} className="px-4 py-1.5 rounded-md bg-[#9929EA] text-white text-xs font-medium disabled:opacity-50">
               {busy ? 'Saving…' : 'Save changes'}
             </button>

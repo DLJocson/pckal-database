@@ -30,6 +30,7 @@ export function CatalogPage() {
   const [brand, setBrand] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [debouncedFilters, setDebouncedFilters] = useState({ brand: '', minPrice: '', maxPrice: '' });
   const [inStock, setInStock] = useState(false);
   const [compareIds, setCompareIds] = useState<number[]>([]);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -38,6 +39,13 @@ export function CatalogPage() {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedFilters({ brand: brand.trim(), minPrice, maxPrice });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [brand, minPrice, maxPrice]);
 
   const categories = useApi(() => catalogApi.categories(), []);
   // Top-level categories become the sidebar groups; children are selectable leaves.
@@ -61,25 +69,29 @@ export function CatalogPage() {
     q: debouncedQ || undefined,
     categoryId: categoryId ?? undefined,
     type: (type || undefined) as ProductQuery['type'],
-    brand: brand.trim() || undefined,
-    minPrice: minPrice ? Number(minPrice) : undefined,
-    maxPrice: maxPrice ? Number(maxPrice) : undefined,
+    brand: debouncedFilters.brand || undefined,
+    minPrice: debouncedFilters.minPrice ? Number(debouncedFilters.minPrice) : undefined,
+    maxPrice: debouncedFilters.maxPrice ? Number(debouncedFilters.maxPrice) : undefined,
     inStock: inStock ? 'true' : undefined,
     limit: 60,
   };
   const products = useApi(() => catalogApi.products(query), [JSON.stringify(query)]);
+  const items = products.data?.items ?? [];
+  const selectedType = items.find((p) => p.id === compareIds[0])?.type;
+
+  const canSelectForCompare = (id: number, productType: string) => {
+    if (compareIds.includes(id)) return true;
+    if (!['cpu', 'gpu'].includes(productType)) return false;
+    if (compareIds.length >= 3) return false;
+    if (selectedType && selectedType !== productType) return false;
+    return true;
+  };
 
   const toggleCompare = (id: number, productType: string) => {
-    setCompareIds((current) => {
-      if (current.includes(id)) return current.filter((x) => x !== id);
-      const items = products.data?.items ?? [];
-      const existing = items.find((p) => p.id === current[0]);
-      const incoming = items.find((p) => p.id === id);
-      if (existing && incoming && existing.type !== incoming.type) return current;
-      if (!['cpu', 'gpu'].includes(productType)) return current;
-      if (current.length >= 3) return current;
-      return [...current, id];
-    });
+    if (!canSelectForCompare(id, productType)) return;
+    setCompareIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+    );
   };
 
   const resetFilters = () => {
@@ -90,16 +102,17 @@ export function CatalogPage() {
     setBrand('');
     setMinPrice('');
     setMaxPrice('');
+    setDebouncedFilters({ brand: '', minPrice: '', maxPrice: '' });
     setInStock(false);
   };
-
-  const items = products.data?.items ?? [];
 
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Component catalog <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Component catalog <DbBadge obj="vw_product_catalog" className="ml-2 align-middle" />
+          </h1>
           <div className="text-sm text-[var(--pckal-text-muted)] mt-1">
             {products.data ? `${products.data.items.length} products` : 'Live inventory across all vendors'}
           </div>
@@ -130,7 +143,7 @@ export function CatalogPage() {
           {compareIds.length > 0 && (
             <button
               onClick={() => setCompareIds([])}
-              className="px-2.5 py-1.5 rounded-md text-xs text-[var(--pckal-text-muted)] ring-1 ring-[var(--pckal-border-1)] bg-[var(--pckal-surface-1)]"
+              className="px-2.5 py-1.5 rounded-md text-xs text-[var(--pckal-text-muted)] ring-1 ring-[var(--pckal-border-1)] bg-[var(--pckal-surface-1)] hover:bg-[var(--pckal-hover)]"
             >
               Clear
             </button>
@@ -138,7 +151,7 @@ export function CatalogPage() {
           <button
             disabled={compareIds.length < 2}
             onClick={() => navigate(`/compare?ids=${compareIds.join(',')}`)}
-            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#9929EA] text-white disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-3 py-1.5 rounded-md text-xs font-semibold bg-[#9929EA] text-white hover:bg-[#8a1fd4] disabled:opacity-40 disabled:cursor-not-allowed"
           >
             Compare selected ({compareIds.length})
           </button>
@@ -277,27 +290,38 @@ export function CatalogPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-              {items.map((product) => (
-                <div key={product.id} className="relative">
-                  <ProductCard product={product} />
-                  {(product.type === 'cpu' || product.type === 'gpu') && (
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        toggleCompare(product.id, product.type);
-                      }}
-                      className={`absolute bottom-2 left-2 z-10 px-2 py-1 rounded-md text-[10px] font-semibold ring-1 ${
-                        compareIds.includes(product.id)
-                          ? 'bg-[#9929EA] text-white ring-[#9929EA]'
-                          : 'bg-[var(--pckal-surface-1)] text-[var(--pckal-text-muted)] ring-[var(--pckal-border-1)]'
-                      }`}
-                    >
-                      {compareIds.includes(product.id) ? 'Selected' : 'Compare'}
-                    </button>
-                  )}
-                </div>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 items-stretch">
+              {items.map((product) => {
+                const selected = compareIds.includes(product.id);
+                const eligible = canSelectForCompare(product.id, product.type);
+                const showCompare = product.type === 'cpu' || product.type === 'gpu';
+                return (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    footerAction={
+                      showCompare ? (
+                        <button
+                          type="button"
+                          disabled={!eligible}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleCompare(product.id, product.type);
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-[10px] font-semibold ring-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                            selected
+                              ? 'bg-[#9929EA] text-white ring-[#9929EA]'
+                              : 'bg-[var(--pckal-surface-1)] text-[var(--pckal-text-secondary)] ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover)]'
+                          }`}
+                        >
+                          {selected ? 'Selected' : 'Compare'}
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                );
+              })}
             </div>
           )}
         </div>

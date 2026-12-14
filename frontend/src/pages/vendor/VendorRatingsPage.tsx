@@ -20,11 +20,19 @@ export function VendorRatingsPage() {
     [vendorId],
   );
   const list = reviews.data ?? [];
+  const loadError = me.error ?? reviews.error;
+  const retryLoad = me.error ? me.refetch : reviews.refetch;
 
   return (
     <div className="pckal-view-enter max-w-4xl mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Customer ratings <DbBadge obj="vw_vendor_ratings" className="ml-2 align-middle" /> <DbBadge obj="Reviews" className="ml-2 align-middle" /></h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+          Customer ratings
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="vw_vendor_ratings" />
+            <DbBadge obj="Reviews" />
+          </span>
+        </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Reviews left by verified buyers of {me.data?.storeName ?? 'your store'}.
         </p>
@@ -32,10 +40,8 @@ export function VendorRatingsPage() {
 
       {me.loading || reviews.loading ? (
         <SkeletonRows rows={5} cols={2} />
-      ) : me.error ? (
-        <ErrorState error={me.error} onRetry={me.refetch} />
-      ) : reviews.error ? (
-        <ErrorState error={reviews.error} onRetry={reviews.refetch} />
+      ) : loadError ? (
+        <ErrorState error={loadError} onRetry={retryLoad} />
       ) : list.length === 0 ? (
         <EmptyState title="No reviews yet" hint="Reviews appear after customers receive and review their orders." />
       ) : (

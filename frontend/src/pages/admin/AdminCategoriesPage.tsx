@@ -30,6 +30,7 @@ export function AdminCategoriesPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<AdminCategoryDto | null>(null);
   const [form, setForm] = useState<CategoryForm>(EMPTY);
+  const [initialForm, setInitialForm] = useState<CategoryForm>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,19 +61,38 @@ export function AdminCategoriesPage() {
     return all.filter((c) => !blocked.has(c.id));
   }, [categories.data, editing]);
 
+  const { roots, childrenMap } = useMemo(() => {
+    const all = categories.data ?? [];
+    const rootList = all.filter((c) => c.parentId === null);
+    const map = new Map<number, AdminCategoryDto[]>();
+    for (const c of all) {
+      if (c.parentId !== null) {
+        const list = map.get(c.parentId) ?? [];
+        list.push(c);
+        map.set(c.parentId, list);
+      }
+    }
+    return { roots: rootList, childrenMap: map };
+  }, [categories.data]);
+
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY);
+    setInitialForm(EMPTY);
     setError(null);
     setCreating(true);
   };
 
   const openEdit = (c: AdminCategoryDto) => {
     setEditing(c);
-    setForm({ name: c.name, parentId: c.parentId, description: c.description ?? '' });
+    const nextForm: CategoryForm = { name: c.name, parentId: c.parentId, description: c.description ?? '' };
+    setForm(nextForm);
+    setInitialForm(nextForm);
     setError(null);
     setCreating(true);
   };
+
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -127,9 +147,6 @@ export function AdminCategoriesPage() {
     'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none';
   const labelCls = 'block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5';
 
-  const roots = (categories.data ?? []).filter((c) => c.parentId === null);
-  const childrenOf = (parentId: number) => (categories.data ?? []).filter((c) => c.parentId === parentId);
-
   return (
     <div className="pckal-view-enter max-w-[1000px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
@@ -167,7 +184,7 @@ export function AdminCategoriesPage() {
                   </button>
                 </div>
               </div>
-              {childrenOf(root.id).map((child) => (
+              {(childrenMap.get(root.id) ?? []).map((child) => (
                 <div key={child.id} className="px-4 py-2.5 pl-10 flex items-center justify-between gap-3 border-t border-[var(--pckal-border-1)] hover:bg-[var(--pckal-hover)]">
                   <div>
                     <span className="text-xs text-[var(--pckal-text-secondary)]">↳ {child.name}</span>
@@ -197,7 +214,7 @@ export function AdminCategoriesPage() {
             {editing ? `Edit category — ${editing.name}` : 'New category'} <DbBadge obj="Categories" />
           </>
         }
-        dirty={form.name.length > 0}
+        dirty={isDirty}
         width="max-w-md"
         footer={
           <>

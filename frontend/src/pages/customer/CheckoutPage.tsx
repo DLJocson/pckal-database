@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/api/api-endpoints.ts cartApi/checkoutApi, PAYMENT_METHOD_LABELS
 */
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { cartApi, checkoutApi } from '../../api/api-endpoints';
@@ -28,11 +28,18 @@ export function CheckoutPage() {
   const navigate = useNavigate();
   const cart = useApi(() => cartApi.get(), []);
   const [address, setAddress] = useState(user?.address ?? '');
+  const [addressTouched, setAddressTouched] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('simulated_card');
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<OrderSummaryDto | null>(null);
+
+  useEffect(() => {
+    if (!addressTouched && user?.address) {
+      setAddress(user.address);
+    }
+  }, [user?.address, addressTouched]);
 
   const data = cart.data;
 
@@ -61,7 +68,13 @@ export function CheckoutPage() {
     return (
       <div className="pckal-view-enter max-w-lg mx-auto px-4 lg:px-6 py-16 text-center">
         <CheckCircle2 className="w-14 h-14 text-[var(--pckal-emerald-text)] mx-auto mb-4" />
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">Order placed <DbBadge obj="Orders" className="ml-2 align-middle" /> <DbBadge obj="Payments" className="ml-2 align-middle" /></h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">
+          Order placed
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="Orders" />
+            <DbBadge obj="Payments" />
+          </span>
+        </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-2">
           Order <span className="font-mono font-semibold text-[var(--pckal-text-primary)]">#{result.orderId}</span> was
           created across {result.vendorCount} vendor suborder(s).
@@ -88,7 +101,13 @@ export function CheckoutPage() {
       <Link to="/cart" className="inline-flex items-center gap-1.5 text-sm text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)] mb-4">
         <ArrowLeft className="w-4 h-4" /> Back to cart
       </Link>
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">Checkout <DbBadge obj="sp_checkout_cart" className="ml-2 align-middle" /> <DbBadge obj="Orders" className="ml-2 align-middle" /></h1>
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">
+        Checkout
+        <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+          <DbBadge obj="sp_checkout_cart" />
+          <DbBadge obj="Orders" />
+        </span>
+      </h1>
 
       {cart.loading ? (
         <SkeletonRows rows={5} cols={2} />
@@ -113,7 +132,10 @@ export function CheckoutPage() {
                 required
                 rows={3}
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={(e) => {
+                  setAddressTouched(true);
+                  setAddress(e.target.value);
+                }}
                 placeholder="Street, barangay, city, province, postal code"
                 className="w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]"
               />

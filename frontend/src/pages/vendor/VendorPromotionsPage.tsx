@@ -35,6 +35,7 @@ export function VendorPromotionsPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<VendorPromotionDto | null>(null);
   const [form, setForm] = useState<PromoForm>(EMPTY);
+  const [initialForm, setInitialForm] = useState<PromoForm>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'active' | 'upcoming' | 'expired'>('all');
@@ -47,22 +48,27 @@ export function VendorPromotionsPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY);
+    setInitialForm(EMPTY);
     setError(null);
     setCreating(true);
   };
 
   const openEdit = (p: VendorPromotionDto) => {
     setEditing(p);
-    setForm({
+    const nextForm: PromoForm = {
       vendorProductId: p.vendorProductId,
       type: p.type,
       value: String(p.value),
       startDate: p.startDate?.slice(0, 10) ?? '',
       endDate: p.endDate?.slice(0, 10) ?? '',
-    });
+    };
+    setForm(nextForm);
+    setInitialForm(nextForm);
     setError(null);
     setCreating(true);
   };
+
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const listingLabel = (id: number) => {
     const l = (listings.data ?? []).find((x) => x.vendorProductId === id) as VendorListingDto | undefined;
@@ -138,7 +144,16 @@ export function VendorPromotionsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Promotions <DbBadge obj="Promotions" className="ml-2 align-middle" /> <DbBadge obj="vw_active_promotions" className="ml-2 align-middle" /> <DbBadge obj="trg_promotion_before_insert" className="ml-2 align-middle" /> <DbBadge obj="trg_promotion_before_update" className="ml-2 align-middle" /> <DbBadge obj="fn_calculate_promotional_price" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Promotions
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="Promotions" />
+              <DbBadge obj="vw_active_promotions" />
+              <DbBadge obj="trg_promotion_before_insert" />
+              <DbBadge obj="trg_promotion_before_update" />
+              <DbBadge obj="fn_calculate_promotional_price" />
+            </span>
+          </h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Discounts that apply automatically at checkout.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -223,7 +238,7 @@ export function VendorPromotionsPage() {
             <DbBadge obj="fn_calculate_promotional_price" />
           </>
         }
-        dirty={form.value.length > 0 || form.startDate.length > 0}
+        dirty={isDirty}
         width="max-w-lg"
         footer={
           <>

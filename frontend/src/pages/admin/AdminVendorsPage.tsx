@@ -36,8 +36,11 @@ export function AdminVendorsPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<AdminVendorDto | null>(null);
   const [form, setForm] = useState<VendorForm>(EMPTY);
+  const [initialForm, setInitialForm] = useState<VendorForm>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const vendorUserIds = useMemo(() => new Set((vendors.data ?? []).map((v) => v.userId)), [vendors.data]);
   const eligibleUsers = useMemo(
@@ -48,20 +51,23 @@ export function AdminVendorsPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY);
+    setInitialForm(EMPTY);
     setError(null);
     setCreating(true);
   };
 
   const openEdit = (v: AdminVendorDto) => {
     setEditing(v);
-    setForm({
+    const nextForm: VendorForm = {
       userId: v.userId,
       storeName: v.storeName,
       description: v.description ?? '',
       address: v.address ?? '',
       phone: v.phone ?? '',
       status: (['active', 'suspended', 'deactivated'].includes(v.status) ? v.status : 'active') as VendorForm['status'],
-    });
+    };
+    setForm(nextForm);
+    setInitialForm(nextForm);
     setError(null);
     setCreating(true);
   };
@@ -124,7 +130,13 @@ export function AdminVendorsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Vendors <DbBadge obj="Vendors" className="ml-2 align-middle" /> <DbBadge obj="Users" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Vendors
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="Vendors" />
+              <DbBadge obj="Users" />
+            </span>
+          </h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Storefront accounts and their status.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -192,7 +204,7 @@ export function AdminVendorsPage() {
             {editing ? `Edit vendor — ${editing.storeName}` : 'New vendor'} <DbBadge obj="Vendors" />
           </>
         }
-        dirty={form.storeName.length > 0}
+        dirty={isDirty}
         width="max-w-xl"
         footer={
           <>

@@ -43,6 +43,7 @@ export function VendorListingsPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<VendorListingDto | null>(null);
   const [form, setForm] = useState<ListingForm>(EMPTY_FORM);
+  const [initialForm, setInitialForm] = useState<ListingForm>(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,23 +55,28 @@ export function VendorListingsPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setInitialForm(EMPTY_FORM);
     setError(null);
     setCreating(true);
   };
 
   const openEdit = (l: VendorListingDto) => {
     setEditing(l);
-    setForm({
+    const nextForm: ListingForm = {
       productId: l.productId,
       vendorSku: l.vendorSku,
       price: String(l.price),
       status: (['active', 'inactive', 'discontinued'].includes(l.status) ? l.status : 'active') as ListingForm['status'],
       quantityOnHand: String(l.quantityOnHand),
       lowStockThreshold: String(l.lowStockThreshold),
-    });
+    };
+    setForm(nextForm);
+    setInitialForm(nextForm);
     setError(null);
     setCreating(true);
   };
+
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -138,7 +144,14 @@ export function VendorListingsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Listings <DbBadge obj="Vendor_Products" className="ml-2 align-middle" /> <DbBadge obj="Inventory" className="ml-2 align-middle" /> <DbBadge obj="vw_vendor_listing_pricing" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Listings
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="Vendor_Products" />
+              <DbBadge obj="Inventory" />
+              <DbBadge obj="vw_vendor_listing_pricing" />
+            </span>
+          </h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Products you sell on the marketplace.</p>
         </div>
         <button
@@ -219,7 +232,7 @@ export function VendorListingsPage() {
             <DbBadge obj="Vendor_Products" /> <DbBadge obj="Inventory" />
           </>
         }
-        dirty={form.vendorSku.length > 0 || form.price.length > 0}
+        dirty={isDirty}
         width="max-w-xl"
         footer={
           <>

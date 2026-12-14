@@ -62,6 +62,7 @@ export function ErrorState({ error, onRetry }: { error: Error | null; onRetry?: 
           )}
           {onRetry && (
             <button
+              type="button"
               onClick={onRetry}
               className="mt-3 text-xs px-3 py-1.5 rounded-md bg-[var(--pckal-surface-1)] ring-1 ring-[var(--pckal-rose-border)] text-[var(--pckal-rose-text)] font-medium hover:bg-[var(--pckal-hover)]"
             >

@@ -65,15 +65,18 @@ export function AdminProductsPage() {
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<AdminProductDto | null>(null);
   const [form, setForm] = useState<ProductForm>(EMPTY_FORM);
+  const [initialForm, setInitialForm] = useState<ProductForm>(EMPTY_FORM);
   const [specsLoading, setSpecsLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const categoryOptions = categories.data ?? [];
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
   const openCreate = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setInitialForm(EMPTY_FORM);
     setError(null);
     setCreating(true);
   };
@@ -84,7 +87,7 @@ export function AdminProductsPage() {
     setSpecsLoading(true);
     setCreating(true);
     // Base form from the admin DTO; spec fields are prefilled from the public product endpoint.
-    setForm({
+    const baseForm: ProductForm = {
       ...EMPTY_FORM,
       name: p.name,
       brand: p.brand,
@@ -93,11 +96,13 @@ export function AdminProductsPage() {
       description: p.description ?? '',
       categoryId: p.categoryId,
       type: p.type,
-    });
+    };
+    setForm(baseForm);
+    setInitialForm(baseForm);
     try {
       const detail = await catalogApi.product(p.id);
-      setForm((f) => ({
-        ...f,
+      const hydrated: ProductForm = {
+        ...baseForm,
         type: detail.type,
         cpu: detail.cpu
           ? {
@@ -108,7 +113,7 @@ export function AdminProductsPage() {
               boostClockGhz: detail.cpu.boostClockGhz != null ? String(detail.cpu.boostClockGhz) : '',
               tdpWatts: String(detail.cpu.tdpWatts),
             }
-          : f.cpu,
+          : baseForm.cpu,
         gpu: detail.gpu
           ? {
               chipset: detail.gpu.chipset,
@@ -117,8 +122,10 @@ export function AdminProductsPage() {
               interface: detail.gpu.interface,
               tdpWatts: detail.gpu.tdpWatts != null ? String(detail.gpu.tdpWatts) : '',
             }
-          : f.gpu,
-      }));
+          : baseForm.gpu,
+      };
+      setForm(hydrated);
+      setInitialForm(hydrated);
     } catch {
       // Specs stay blank; admin can still edit base fields.
     } finally {
@@ -230,7 +237,15 @@ export function AdminProductsPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Products <DbBadge obj="Products" className="ml-2 align-middle" /> <DbBadge obj="CPU_Specifications" className="ml-2 align-middle" /> <DbBadge obj="GPU_Specifications" className="ml-2 align-middle" /> <DbBadge obj="Categories" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Products
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="Products" />
+              <DbBadge obj="CPU_Specifications" />
+              <DbBadge obj="GPU_Specifications" />
+              <DbBadge obj="Categories" />
+            </span>
+          </h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Catalog items and their CPU/GPU specifications.</p>
         </div>
         <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
@@ -298,7 +313,7 @@ export function AdminProductsPage() {
             <DbBadge obj="CPU_Specifications" /> <DbBadge obj="GPU_Specifications" />
           </>
         }
-        dirty={form.name.length > 0 || form.brand.length > 0}
+        dirty={isDirty}
         width="max-w-2xl"
         footer={
           <>

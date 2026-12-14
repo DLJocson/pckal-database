@@ -66,7 +66,7 @@ export function ProductDetailPage() {
   if (product.error || !p) {
     return (
       <div className="max-w-5xl mx-auto px-4 lg:px-6 py-6">
-        <ErrorState error={product.error ?? new Error('Product not found')} />
+        <ErrorState error={product.error ?? new Error('Product not found')} onRetry={product.refetch} />
       </div>
     );
   }
@@ -150,7 +150,11 @@ export function ProductDetailPage() {
 
       <div className="mt-6">
         <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-2">
-          Customer reviews ({reviewList.length}) <DbBadge obj="Reviews" className="ml-2 align-middle" /> <DbBadge obj="vw_product_ratings" className="ml-2 align-middle" />
+          Customer reviews ({reviewList.length})
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="Reviews" />
+            <DbBadge obj="vw_product_ratings" />
+          </span>
         </div>
         {reviews.loading ? (
           <SkeletonRows rows={3} cols={2} />
@@ -168,7 +172,7 @@ export function ProductDetailPage() {
                   </div>
                   <span className="text-[11px] text-[var(--pckal-text-muted)]">{formatDate(r.createdAt)}</span>
                 </div>
-                <div className="text-sm text-[var(--pckal-text-muted)] mt-1">{r.comment}</div>
+                {r.comment && <div className="text-sm text-[var(--pckal-text-muted)] mt-1">{r.comment}</div>}
                 <div className="text-[11px] text-[var(--pckal-text-muted)] mt-0.5">
                   Purchased from {r.vendorName}
                   {r.sellerRating != null ? ` · seller ${r.sellerRating}/5` : ''}

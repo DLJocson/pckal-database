@@ -35,7 +35,7 @@ export function VendorStorefrontPage() {
   if (storefront.error || !s) {
     return (
       <div className="max-w-5xl mx-auto px-4 lg:px-6 py-6">
-        <ErrorState error={storefront.error ?? new Error('Storefront not found')} />
+        <ErrorState error={storefront.error ?? new Error('Storefront not found')} onRetry={storefront.refetch} />
       </div>
     );
   }
@@ -51,7 +51,13 @@ export function VendorStorefrontPage() {
               <Store className="w-7 h-7 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">{v.storeName} <DbBadge obj="vw_vendor_sales_summary" className="ml-2 align-middle" /> <DbBadge obj="vw_vendor_ratings" className="ml-2 align-middle" /></h1>
+              <h1 className="text-xl font-bold text-[var(--pckal-text-primary)]">
+                {v.storeName}
+                <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+                  <DbBadge obj="vw_vendor_sales_summary" />
+                  <DbBadge obj="vw_vendor_ratings" />
+                </span>
+              </h1>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <StatusBadge status={v.status} />
                 {s.rating.sellerRatingCount > 0 ? (
@@ -77,7 +83,9 @@ export function VendorStorefrontPage() {
         </div>
       </div>
 
-      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">Listings ({s.listings.length}) <DbBadge obj="vw_vendor_listing_pricing" className="ml-2 align-middle" /></h2>
+      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">
+        Listings ({s.listings.length}) <DbBadge obj="vw_vendor_listing_pricing" className="ml-2 align-middle" />
+      </h2>
       {s.listings.length === 0 ? (
         <EmptyState title="No active listings" hint="This store has no items available right now." />
       ) : (
@@ -99,7 +107,9 @@ export function VendorStorefrontPage() {
         </div>
       )}
 
-      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">Store reviews ({(reviews.data ?? []).length}) <DbBadge obj="Reviews" className="ml-2 align-middle" /></h2>
+      <h2 className="text-sm font-semibold text-[var(--pckal-text-secondary)] mb-3">
+        Store reviews ({(reviews.data ?? []).length}) <DbBadge obj="Reviews" className="ml-2 align-middle" />
+      </h2>
       {reviews.loading ? (
         <SkeletonRows rows={3} cols={1} />
       ) : (reviews.data ?? []).length === 0 ? (
@@ -113,7 +123,7 @@ export function VendorStorefrontPage() {
                   <span className="font-medium text-[var(--pckal-text-secondary)]">{r.userName}</span>
                   {r.sellerRating != null && <RatingStars value={r.sellerRating} size={11} />}
                 </div>
-                <span className="text-[var(--pckal-text-muted)]">{formatDate(r.createdAt)}</span>
+                <span className="text-[11px] text-[var(--pckal-text-muted)]">{formatDate(r.createdAt)}</span>
               </div>
               <div className="text-[var(--pckal-text-muted)] mt-0.5">on {r.productName}</div>
               {r.comment && <p className="text-[var(--pckal-text-secondary)] mt-1.5">{r.comment}</p>}

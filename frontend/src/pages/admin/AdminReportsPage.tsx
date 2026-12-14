@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/api/api-endpoints.ts adminApi.reports, DataTable.tsx
 */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Download, FileBarChart } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
@@ -53,6 +53,29 @@ export function AdminReportsPage() {
   const columns = data?.columns ?? [];
   const rows = data?.rows ?? [];
 
+  const activeMeta = useMemo(
+    () => REPORTS.find((r) => r.key === report),
+    [report],
+  );
+
+  const tableColumns = useMemo(
+    () =>
+      columns.map((col) => ({
+        key: col,
+        header: col,
+        render: (row: Record<string, unknown>) => {
+          const v = row[col];
+          if (v == null) return '—';
+          if (typeof v === 'number') {
+            return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
+          }
+          if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+          return String(v);
+        },
+      })),
+    [columns],
+  );
+
   const handleExport = async () => {
     setDownloading(true);
     try {
@@ -92,7 +115,7 @@ export function AdminReportsPage() {
       </div>
 
       <p className="text-xs text-[var(--pckal-text-muted)] mb-4 flex items-center gap-2 flex-wrap">
-        {REPORTS.find((r) => r.key === report)?.description}
+        {activeMeta?.description}
         <DbBadge obj={REPORT_OBJECT[report]} />
       </p>
 
@@ -111,19 +134,7 @@ export function AdminReportsPage() {
             {rows.length} row(s) · {columns.length} column(s)
           </div>
           <DataTable
-            columns={columns.map((col) => ({
-              key: col,
-              header: col,
-              render: (row: Record<string, unknown>) => {
-                const v = row[col];
-                if (v == null) return '—';
-                if (typeof v === 'number') {
-                  return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(2);
-                }
-                if (typeof v === 'boolean') return v ? 'Yes' : 'No';
-                return String(v);
-              },
-            }))}
+            columns={tableColumns}
             rows={rows}
             rowKey={(row, i) => String(row[columns[0]] ?? i)}
           />

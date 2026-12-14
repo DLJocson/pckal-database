@@ -5,6 +5,7 @@
     Prerequisites: frontend/src/types/api.types.ts, frontend/src/api/dto-mappers.ts, theme/tokens.css
 */
 
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Cpu, Monitor, Tag } from 'lucide-react';
 import type { ProductDto } from '../../types/api.types';
@@ -15,16 +16,26 @@ import { DbBadge } from '../ui/DbBadge';
 
 const TYPE_ICONS = { cpu: Cpu, gpu: Monitor, other: Box } as const;
 
-export function ProductCard({ product }: { product: ProductDto }) {
+export function ProductCard({
+  product,
+  footerAction,
+}: {
+  product: ProductDto;
+  footerAction?: ReactNode;
+}) {
   const best = product.offers[0];
   const hasPromo = Boolean(best?.hasPromotion);
   const totalStock = product.offers.reduce((s, o) => s + o.quantityOnHand, 0);
   const Icon = TYPE_ICONS[product.type] ?? Box;
+  const displayName =
+    product.brand && product.name.toLowerCase().startsWith(product.brand.toLowerCase())
+      ? product.name
+      : `${product.brand} ${product.name}`.trim();
 
   return (
     <Link
       to={`/products/${product.id}`}
-      className="pckal-card-hover text-left bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] hover:ring-[#9929EA]/50 overflow-hidden group flex flex-col"
+      className="pckal-card-hover h-full text-left bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] hover:ring-[#9929EA]/50 overflow-hidden group flex flex-col"
     >
       <div className="pckal-pcb-grid h-32 flex items-center justify-center relative border-b border-[var(--pckal-border-1)] overflow-hidden">
         <Icon className="w-9 h-9 text-[var(--pckal-text-muted)] group-hover:text-[var(--pckal-magenta-text)] group-hover:drop-shadow-[0_0_10px_rgba(255,95,207,0.55)] transition-all duration-300" />
@@ -40,7 +51,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
           {product.parentCategoryName ?? product.categoryName}
         </div>
         <div className="text-sm font-semibold text-[var(--pckal-text-primary)] leading-snug">
-          {product.brand} {product.name}
+          {displayName}
         </div>
         {product.variant && <div className="text-[11px] text-[var(--pckal-text-muted)] mt-0.5">{product.variant}</div>}
         <div className="text-[11px] text-[var(--pckal-text-muted)] mt-1.5 font-mono">{specChip(product)}</div>
@@ -57,19 +68,26 @@ export function ProductCard({ product }: { product: ProductDto }) {
         )}
         <div className="mt-2.5 border-t border-dashed border-[var(--pckal-border-1)]" />
         <div className="mt-2.5 flex items-end justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             {hasPromo && best && (
               <div className="text-[11px] text-[var(--pckal-text-muted)] line-through">{formatPHP(best.regularPrice)}</div>
             )}
             <div className={`text-[15px] font-bold ${hasPromo ? 'text-[var(--pckal-gold-text)]' : 'text-[var(--pckal-text-primary)]'}`}>
               {best ? formatPHP(best.effectivePrice) : '—'}
             </div>
-            <div className="text-[10px] text-[var(--pckal-text-muted)]">
+            <div className="text-[10px] text-[var(--pckal-text-muted)] truncate">
               {product.offers.length > 1 ? `from ${product.offers.length} vendors` : best?.vendorName ?? 'No offers'}
             </div>
           </div>
-          <StockBadge qty={totalStock} threshold={best?.lowStockThreshold ?? 5} />
+          <div className="shrink-0">
+            <StockBadge qty={totalStock} threshold={best?.lowStockThreshold ?? 5} />
+          </div>
         </div>
+        {footerAction && (
+          <div className="mt-2.5 pt-2 border-t border-[var(--pckal-border-1)] flex items-center justify-between">
+            {footerAction}
+          </div>
+        )}
       </div>
     </Link>
   );

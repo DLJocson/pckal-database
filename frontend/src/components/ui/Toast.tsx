@@ -50,9 +50,9 @@ export function toastError(err: unknown, fallback = 'Something went wrong.') {
     showToast('error', issues.length ? `${err.message} ${issues.join(' ')}` : err.message || fallback);
     return;
   }
-  const message =
-    err && typeof err === 'object' && 'message' in err ? String((err as Error).message) : fallback;
-  showToast('error', message || fallback);
+  const rawMessage = err && typeof err === 'object' && 'message' in err ? (err as { message?: unknown }).message : null;
+  const message = typeof rawMessage === 'string' && rawMessage.trim() ? rawMessage : fallback;
+  showToast('error', message);
 }
 
 /** Pull "path: message" strings out of the backend's validation `details.issues` payload. */
@@ -110,6 +110,7 @@ export function ToastViewport() {
           )}
         </div>
         <button
+          type="button"
           onClick={dismiss}
           aria-label="Dismiss"
           className="flex-none p-0.5 opacity-60 hover:opacity-100"

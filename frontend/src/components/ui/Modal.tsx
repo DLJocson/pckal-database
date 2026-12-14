@@ -26,19 +26,18 @@ export function Modal({
   dirty?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
-  const dirtyRef = useRef(false);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
 
   const requestClose = () => {
-    if (dirty && dirtyRef.current && !window.confirm('You have unsaved changes. Discard them and close this form?')) {
+    if (dirtyRef.current && !window.confirm('You have unsaved changes. Discard them and close this form?')) {
       return;
     }
-    dirtyRef.current = false;
     onClose();
   };
 
   useEffect(() => {
     if (!open) return undefined;
-    dirtyRef.current = false;
     const root = dialogRef.current;
     const focusable = () =>
       root
@@ -80,16 +79,10 @@ export function Modal({
 
   if (!open) return null;
 
-  const markDirty = () => {
-    if (dirty) dirtyRef.current = true;
-  };
-
   return (
     <div
-      className="pckal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--pckal-overlay)] backdrop-blur-[2px]"
+      className="pckal-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={requestClose}
-      onInputCapture={markDirty}
-      onChangeCapture={markDirty}
     >
       <div
         ref={dialogRef}

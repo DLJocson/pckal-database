@@ -7,7 +7,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowRight, MapPin, Package, Pencil, Phone, Store, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Boxes, MapPin, Package, Pencil, Phone, Star, Store, Tag, Truck } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
@@ -89,7 +89,14 @@ export function VendorDashboardPage() {
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Vendor workspace <DbBadge obj="vw_vendor_sales_summary" className="ml-2 align-middle" /> <DbBadge obj="vw_low_stock_inventory" className="ml-2 align-middle" /> <DbBadge obj="vw_vendor_ratings" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Vendor workspace
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="vw_vendor_sales_summary" />
+              <DbBadge obj="vw_low_stock_inventory" />
+              <DbBadge obj="vw_vendor_ratings" />
+            </span>
+          </h1>
           <div className="text-sm text-[var(--pckal-text-muted)] mt-1">
             {profile.data ? (
               <>
@@ -211,10 +218,12 @@ export function VendorDashboardPage() {
                     <div className="text-sm font-medium text-[var(--pckal-text-primary)] truncate">{i.brand} {i.productName}</div>
                     <div className="font-mono text-[10px] text-[var(--pckal-text-muted)]">{i.vendorSku}</div>
                   </div>
-                  <StatusBadge status={i.quantityOnHand <= 0 ? 'discontinued' : 'pending'} />
-                  <span className={`text-xs font-mono font-semibold ${i.quantityOnHand <= 0 ? 'text-[var(--pckal-danger-text)]' : 'text-[var(--pckal-amber-text)]'}`}>
-                    {i.quantityOnHand} left
-                  </span>
+                  <div className="flex items-center gap-2.5 flex-none">
+                    <StatusBadge status={i.quantityOnHand <= 0 ? 'discontinued' : 'pending'} />
+                    <span className={`text-xs font-mono font-semibold ${i.quantityOnHand <= 0 ? 'text-[var(--pckal-danger-text)]' : 'text-[var(--pckal-amber-text)]'}`}>
+                      {i.quantityOnHand} left
+                    </span>
+                  </div>
                 </div>
               ))
             )}
@@ -225,9 +234,9 @@ export function VendorDashboardPage() {
       <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { to: '/vendor/listings', label: 'Listings', icon: Package },
-          { to: '/vendor/inventory', label: 'Inventory', icon: Package },
-          { to: '/vendor/promotions', label: 'Promotions', icon: Package },
-          { to: '/vendor/ratings', label: 'Ratings', icon: Package },
+          { to: '/vendor/inventory', label: 'Inventory', icon: Boxes },
+          { to: '/vendor/promotions', label: 'Promotions', icon: Tag },
+          { to: '/vendor/ratings', label: 'Ratings', icon: Star },
         ].map(({ to, label, icon: Icon }) => (
           <Link
             key={to}

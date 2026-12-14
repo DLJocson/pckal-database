@@ -17,18 +17,31 @@ import { showToast, toastError } from '../../components/ui/Toast';
 import type { CartItemDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
 
-function CartLine({ item, refresh }: { item: CartItemDto; refresh: () => void }) {
+function CartLine({
+  item,
+  refresh,
+  onOptimisticQty,
+}: {
+  item: CartItemDto;
+  refresh: () => void;
+  onOptimisticQty: (cartItemId: number, nextQty: number, prevQty: number) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const promoActive = item.discountPerUnit > 0;
   const exceedsStock = item.quantity > item.quantityOnHand;
+  const atMaxStock = item.quantityOnHand <= 0 || item.quantity >= item.quantityOnHand;
 
   const setQty = async (qty: number) => {
+    if (qty < 1 || busy) return;
+    const prevQty = item.quantity;
+    onOptimisticQty(item.cartItemId, qty, prevQty);
     setBusy(true);
     try {
       await cartApi.updateItem(item.cartItemId, qty);
       notifyCartChanged();
       refresh();
     } catch (err) {
+      onOptimisticQty(item.cartItemId, prevQty, qty);
       toastError(err, 'Could not update quantity.');
     } finally {
       setBusy(false);
@@ -98,7 +111,7 @@ function CartLine({ item, refresh }: { item: CartItemDto; refresh: () => void })
           <span className="w-7 text-center font-mono text-xs">{item.quantity}</span>
           <button
             onClick={() => setQty(item.quantity + 1)}
-            disabled={busy}
+            disabled={busy || atMaxStock}
             className="w-6 h-6 rounded bg-[var(--pckal-surface-2)] hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-primary)] disabled:opacity-40"
             aria-label="Increase quantity"
           >
@@ -123,16 +136,52 @@ function CartLine({ item, refresh }: { item: CartItemDto; refresh: () => void })
 export function CartPage() {
   const navigate = useNavigate();
   const cart = useApi(() => cartApi.get(), []);
-  const data = cart.data;
+  const [qtyOverrides, setQtyOverrides] = useState<Record<number, number>>({});
+  const rawData = cart.data;
+
+  const handleOptimisticQty = (cartItemId: number, nextQty: number) => {
+    setQtyOverrides((prev) => ({ ...prev, [cartItemId]: nextQty }));
+  };
+
+  const syncCart = () => {
+    cart.refetch();
+  };
+
+  const data = rawData
+    ? (() => {
+        let grandTotal = 0;
+        let itemCount = 0;
+        const groups = rawData.groups.map((group) => {
+          let subtotal = 0;
+          const items = group.items.map((item) => {
+            const qty = qtyOverrides[item.cartItemId] ?? item.quantity;
+            const lineTotal = item.effectivePrice * qty;
+            subtotal += lineTotal;
+            itemCount += qty;
+            return { ...item, quantity: qty, lineTotal };
+          });
+          grandTotal += subtotal;
+          return { ...group, items, subtotal };
+        });
+        return { ...rawData, groups, subtotal: grandTotal, grandTotal, itemCount };
+      })()
+    : null;
+
   const groups = data?.groups ?? [];
 
   return (
     <div className="pckal-view-enter max-w-6xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">Shopping cart <DbBadge obj="Shopping_Carts" className="ml-2 align-middle" /> <DbBadge obj="Cart_Items" className="ml-2 align-middle" /></h1>
+      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-5">
+        Shopping cart
+        <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+          <DbBadge obj="Shopping_Carts" />
+          <DbBadge obj="Cart_Items" />
+        </span>
+      </h1>
 
-      {cart.loading ? (
+      {cart.loading && !rawData ? (
         <SkeletonRows rows={5} cols={6} />
-      ) : cart.error ? (
+      ) : cart.error && !rawData ? (
         <ErrorState error={cart.error} onRetry={cart.refetch} />
       ) : !data || data.itemCount === 0 ? (
         <EmptyState
@@ -169,7 +218,12 @@ export function CartPage() {
                   </thead>
                   <tbody>
                     {group.items.map((item) => (
-                      <CartLine key={item.cartItemId} item={item} refresh={cart.refetch} />
+                      <CartLine
+                        key={item.cartItemId}
+                        item={item}
+                        refresh={syncCart}
+                        onOptimisticQty={handleOptimisticQty}
+                      />
                     ))}
                   </tbody>
                 </table>

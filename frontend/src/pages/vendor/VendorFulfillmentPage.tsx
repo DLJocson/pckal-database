@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/api/api-endpoints.ts vendorApi, Modal.tsx, OrderStatusStepper.tsx
 */
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Truck } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
@@ -45,6 +45,13 @@ function FulfillmentModal({
   const [trackingNumber, setTrackingNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatus('');
+    setCarrierName('');
+    setTrackingNumber('');
+    setError(null);
+  }, [order?.vendorOrderId]);
 
   const shipments = useApi(
     () => (order ? vendorApi.shipments(order.vendorOrderId) : Promise.resolve([])),
@@ -207,7 +214,15 @@ export function VendorFulfillmentPage() {
   return (
     <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Order fulfillment <DbBadge obj="Vendor_Orders" className="ml-2 align-middle" /> <DbBadge obj="Order_Items" className="ml-2 align-middle" /> <DbBadge obj="Shipments" className="ml-2 align-middle" /> <DbBadge obj="sp_update_vendor_order_status" className="ml-2 align-middle" /></h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+          Order fulfillment
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="Vendor_Orders" />
+            <DbBadge obj="Order_Items" />
+            <DbBadge obj="Shipments" />
+            <DbBadge obj="sp_update_vendor_order_status" />
+          </span>
+        </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">Process, ship, and complete customer suborders.</p>
       </div>
 
@@ -216,7 +231,7 @@ export function VendorFulfillmentPage() {
           <button
             key={s}
             onClick={() => setStatusFilter(s)}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium ring-1 ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium ring-1 capitalize ${
               statusFilter === s
                 ? 'bg-[#9929EA] text-white ring-[#9929EA]'
                 : 'bg-[var(--pckal-surface-1)] text-[var(--pckal-text-muted)] ring-[var(--pckal-border-1)] hover:bg-[var(--pckal-hover)]'

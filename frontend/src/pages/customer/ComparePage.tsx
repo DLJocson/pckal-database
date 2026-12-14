@@ -94,14 +94,14 @@ export function ComparePage() {
             </thead>
             <tbody>
               {rows.map((row) => {
-                const values = products.map(row.value);
-                const differs = new Set(values.map(String)).size > 1;
+                const values = products.map((p) => row.value(p) || '—');
+                const differs = new Set(values).size > 1;
                 return (
                   <tr key={row.label} className={`border-t border-[var(--pckal-border-1)] ${differs ? 'bg-[var(--pckal-amber-bg)]/70' : ''}`}>
                     <td className="px-3 py-2.5 font-semibold text-[var(--pckal-text-muted)]">{row.label}</td>
                     {values.map((v, i) => (
                       <td key={i} className={`px-3 py-2.5 ${differs ? 'font-semibold text-[var(--pckal-text-primary)]' : 'text-[var(--pckal-text-muted)]'}`}>
-                        {v === '' || v == null ? '—' : String(v)}
+                        {v}
                       </td>
                     ))}
                   </tr>

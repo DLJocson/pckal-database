@@ -10,7 +10,14 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Cpu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../api/api-client';
+import type { RoleName } from '../../types/auth.types';
 import { DbBadge } from '../../components/ui/DbBadge';
+
+function roleHomePath(role: RoleName): string {
+  if (role === 'administrator') return '/admin';
+  if (role === 'vendor') return '/vendor';
+  return '/catalog';
+}
 
 export function LoginPage() {
   const { login, isAuthenticated, user } = useAuth();
@@ -21,8 +28,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   if (isAuthenticated && user) {
-    const home = user.activeRole === 'administrator' ? '/admin' : user.activeRole === 'vendor' ? '/vendor' : '/catalog';
-    return <Navigate to={home} replace />;
+    return <Navigate to={roleHomePath(user.activeRole)} replace />;
   }
 
   const handleSubmit = async (ev: FormEvent) => {
@@ -31,8 +37,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       const me = await login(identifier.trim(), password);
-      const home = me.activeRole === 'administrator' ? '/admin' : me.activeRole === 'vendor' ? '/vendor' : '/catalog';
-      navigate(home, { replace: true });
+      navigate(roleHomePath(me.activeRole), { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Login failed. Please try again.');
     } finally {
@@ -47,7 +52,12 @@ export function LoginPage() {
           <div className="pckal-emblem-glow w-12 h-12 rounded-xl bg-gradient-to-br from-[#9929EA] to-[#FF5FCF] flex items-center justify-center mx-auto mb-3">
             <Cpu className="w-6 h-6 text-white" />
           </div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Sign in to PCKAL <DbBadge obj="Users" className="ml-2 align-middle" /></h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+            Sign in to PCKAL
+            <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+              <DbBadge obj="Users" />
+            </span>
+          </h1>
           <p className="text-xs text-[var(--pckal-text-muted)] mt-1">Customer, vendor, and admin accounts share this login.</p>
         </div>
 

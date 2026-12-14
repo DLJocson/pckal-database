@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/context/AuthContext.tsx refreshUser, usersApi.updateMe, theme/tokens.css
 */
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi } from '../../api/api-endpoints';
 import { showToast } from '../../components/ui/Toast';
@@ -24,6 +24,15 @@ export function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const [pwBusy, setPwBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setFullName(user.fullName ?? '');
+    setEmail(user.email ?? '');
+    setPhone(user.phone ?? '');
+    setAddress(user.address ?? '');
+  }, [user]);
 
   const handleProfile = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -47,7 +56,7 @@ export function ProfilePage() {
 
   const handlePassword = async (ev: FormEvent) => {
     ev.preventDefault();
-    setError(null);
+    setPwError(null);
     setPwBusy(true);
     try {
       await usersApi.updateMe({ currentPassword, newPassword });
@@ -55,7 +64,7 @@ export function ProfilePage() {
       setNewPassword('');
       showToast('success', 'Password changed.');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not change password.');
+      setPwError(err instanceof ApiError ? err.message : 'Could not change password.');
     } finally {
       setPwBusy(false);
     }
@@ -100,6 +109,11 @@ export function ProfilePage() {
         <button type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium disabled:opacity-50">
           {busy ? 'Saving…' : 'Save profile'}
         </button>
+        {error && (
+          <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
+            {error}
+          </div>
+        )}
       </form>
 
       <form onSubmit={handlePassword} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4 mt-5">
@@ -132,13 +146,12 @@ export function ProfilePage() {
         <button type="submit" disabled={pwBusy} className="px-4 py-2 rounded-md text-sm font-medium ring-1 ring-[var(--pckal-border-2)] text-[var(--pckal-text-primary)] hover:bg-[var(--pckal-hover)] disabled:opacity-50">
           {pwBusy ? 'Updating…' : 'Update password'}
         </button>
+        {pwError && (
+          <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
+            {pwError}
+          </div>
+        )}
       </form>
-
-      {error && (
-        <div className="mt-4 text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
-          {error}
-        </div>
-      )}
     </div>
   );
 }

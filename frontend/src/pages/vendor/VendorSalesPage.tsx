@@ -30,7 +30,13 @@ export function VendorSalesPage() {
   return (
     <div className="pckal-view-enter max-w-5xl mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Sales summary <DbBadge obj="vw_vendor_sales_summary" className="ml-2 align-middle" /> <DbBadge obj="fn_calculate_order_total" className="ml-2 align-middle" /></h1>
+        <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
+          Sales summary
+          <span className="inline-flex flex-wrap items-center gap-1.5 ml-2 align-middle">
+            <DbBadge obj="vw_vendor_sales_summary" />
+            <DbBadge obj="fn_calculate_order_total" />
+          </span>
+        </h1>
         <p className="text-sm text-[var(--pckal-text-muted)] mt-1">
           Completed suborders and succeeded payments only — figures update as orders complete.
         </p>
