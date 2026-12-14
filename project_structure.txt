@@ -1,4 +1,4 @@
-C:\Users\dljocson\Documents\GitHub\pckal-database
+c:\Users\dljocson\Documents\GitHub\pckal-database
 ├── backend
 │   ├── src
 │   │   ├── config
@@ -10,6 +10,8 @@ C:\Users\dljocson\Documents\GitHub\pckal-database
 │   │   │   ├── authentication.middleware.ts
 │   │   │   ├── error-handler.middleware.ts
 │   │   │   └── validation.middleware.ts
+│   │   ├── observability
+│   │   │   └── sql-trace.ts
 │   │   ├── queries
 │   │   │   ├── admin.queries.ts
 │   │   │   ├── cart.queries.ts
@@ -182,15 +184,18 @@ C:\Users\dljocson\Documents\GitHub\pckal-database
 │   │   │   │   └── RatingStars.tsx
 │   │   │   ├── layout
 │   │   │   │   ├── AppNavbar.tsx
+│   │   │   │   ├── SqlLogDrawer.tsx
 │   │   │   │   └── WorkspaceSwitcherBanner.tsx
 │   │   │   └── ui
 │   │   │       ├── DataTable.tsx
+│   │   │       ├── DbBadge.tsx
 │   │   │       ├── EmptyState.tsx
 │   │   │       ├── Modal.tsx
 │   │   │       ├── StatusBadge.tsx
 │   │   │       └── Toast.tsx
 │   │   ├── context
 │   │   │   ├── AuthContext.tsx
+│   │   │   ├── DebugContext.tsx
 │   │   │   └── ThemeContext.tsx
 │   │   ├── hooks
 │   │   │   └── useApi.ts
@@ -239,6 +244,7 @@ C:\Users\dljocson\Documents\GitHub\pckal-database
 │   └── vite.config.ts
 ├── .gitattributes
 ├── .gitignore
+├── PCKAL_Prototype_Final.html
 ├── README.md
 ├── project_structure.txt
 └── project_tree.py
