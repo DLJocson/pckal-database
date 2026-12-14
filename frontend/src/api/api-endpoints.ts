@@ -27,6 +27,8 @@ import type {
   ReportName,
   ReportResult,
   ReviewDto,
+  UpdateReviewRequest,
+  ShipmentDto,
   StorefrontDto,
   VendorListingDto,
   VendorOrderDto,
@@ -68,6 +70,9 @@ export interface ProductQuery {
   minPrice?: number;
   maxPrice?: number;
   inStock?: 'true' | 'false';
+  socketType?: string;
+  minCores?: number;
+  minVramGb?: number;
   limit?: number;
   offset?: number;
 }
@@ -111,6 +116,8 @@ export const ordersApi = {
 export const reviewsApi = {
   create: (orderItemId: number, body: CreateReviewRequest) =>
     api.post<ReviewDto>(`/order-items/${orderItemId}/reviews`, body),
+  update: (reviewId: number, body: UpdateReviewRequest) =>
+    api.patch<ReviewDto>(`/reviews/${reviewId}`, body),
 };
 
 // ---------- Vendor ----------
@@ -164,7 +171,7 @@ export const vendorApi = {
     },
   ) => api.post<void>(`/vendor/orders/${vendorOrderId}/status`, body),
   shipments: (vendorOrderId: number) =>
-    api.get<Record<string, unknown>[]>(`/vendor/orders/${vendorOrderId}/shipments`),
+    api.get<ShipmentDto[]>(`/vendor/orders/${vendorOrderId}/shipments`),
   updateShipment: (
     vendorOrderId: number,
     shipmentId: number,
@@ -173,7 +180,7 @@ export const vendorApi = {
       trackingNumber?: string | null;
       status?: 'pending' | 'packed' | 'shipped' | 'delivered' | 'returned' | 'cancelled';
     },
-  ) => api.patch<Record<string, unknown>>(`/vendor/orders/${vendorOrderId}/shipments/${shipmentId}`, body),
+  ) => api.patch<ShipmentDto>(`/vendor/orders/${vendorOrderId}/shipments/${shipmentId}`, body),
 
   promotions: () => api.get<VendorPromotionDto[]>('/vendor/promotions'),
   createPromotion: (body: {
@@ -308,6 +315,15 @@ export const adminApi = {
 
   listings: {
     list: () => api.get<AdminListingDto[]>('/admin/listings'),
+    create: (body: {
+      vendorId: number;
+      productId: number;
+      vendorSku: string;
+      price: number;
+      status?: 'active' | 'inactive' | 'discontinued';
+      quantityOnHand?: number;
+      lowStockThreshold?: number;
+    }) => api.post<AdminListingDto>('/admin/listings', body),
     update: (
       vendorProductId: number,
       body: Partial<{

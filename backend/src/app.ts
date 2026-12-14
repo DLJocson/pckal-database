@@ -34,11 +34,14 @@ export function createApp() {
     }),
   );
   app.use(express.json({ limit: '1mb' }));
-  app.use(sqlTraceMiddleware);
+  if (env.SQL_TRACE_ENABLED) {
+    app.use(sqlTraceMiddleware);
+  }
 
   app.get('/api/health', async (_req, res) => {
     const pools = await pingPools().catch(() => null);
-    res.json({ status: 'ok', pools });
+    const healthy = pools !== null && Object.values(pools).every(Boolean);
+    res.status(healthy ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', pools });
   });
 
   app.use('/api/auth', authRouter);

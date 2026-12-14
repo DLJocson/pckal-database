@@ -1,58 +1,191 @@
 /*
     File: frontend/src/components/ui/Toast.tsx
-    Target Object(s): UI module for transient success/error notifications with optional SQL trace line
-    Description: Toast renderer fed by a small toast store. Displays user-facing messages; when the triggering API call was a mutation, a dismissible secondary line shows the executed/rejected SQL trace summary captured from the backend X-PCKAL-SQL-Trace header. The trace line is hidden in presentation mode.
-    Prerequisites: theme/tokens.css, frontend/src/api/api-client.ts (consumeLastTrace), frontend/src/context/DebugContext.tsx
+    Target Object(s): UI module for transient notifications with queue, hover/focus pause, and SQL trace panel
+    Description: Toast queue renderer fed by a small store. Displays neutral surface cards with colored status icons (success, error, warning, info), auto-dismisses after ~4.5s (pausing on hover/focus), and renders an optional nested SQL trace panel from backend X-PCKAL-SQL-Trace metadata (hidden in presentation mode).
+    Prerequisites: theme/tokens.css, theme/global.css, frontend/src/api/api-client.ts (consumeLastTrace), frontend/src/context/DebugContext.tsx
 */
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Terminal, X, XCircle } from 'lucide-react';
-import { ApiError, consumeLastTrace } from '../../api/api-client';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, Terminal, X } from 'lucide-react';
+import { ApiError, consumeLastTrace, type LastTrace } from '../../api/api-client';
 import { useDebug } from '../../context/DebugContext';
 
+export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
+
+export type ToastTrace = Pick<LastTrace, 'method' | 'path' | 'status' | 'summary'> &
+  Partial<Pick<LastTrace, 'crudOp' | 'sqlObject' | 'sqlStatement' | 'message'>>;
+
 export interface ToastMessage {
-  type: 'success' | 'error';
+  id: string;
+  type: ToastVariant;
   message: string;
-  trace?: string;
+  trace?: ToastTrace;
+  durationMs: number;
+  closing?: boolean;
 }
 
-type Listener = (toast: ToastMessage | null) => void;
+export interface ShowToastOptions {
+  durationMs?: number;
+  trace?: ToastTrace | null;
+}
 
-let current: ToastMessage | null = null;
+const DEFAULT_DURATION_MS = 4500;
+const EXIT_ANIMATION_MS = 160;
+const MAX_TOASTS = 4;
+
+type Listener = (toasts: ToastMessage[]) => void;
+
+interface TimerState {
+  timerId: ReturnType<typeof setTimeout> | null;
+  startedAt: number;
+  remainingMs: number;
+  paused: boolean;
+}
+
+let queue: ToastMessage[] = [];
+let seq = 0;
 const listeners = new Set<Listener>();
-let timer: ReturnType<typeof setTimeout> | null = null;
+const timers = new Map<string, TimerState>();
+const exitTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-function emit(toast: ToastMessage | null) {
-  current = toast;
-  listeners.forEach((l) => l(toast));
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function dismiss() {
-  if (timer) clearTimeout(timer);
-  emit(null);
+function notify() {
+  const snapshot = queue;
+  listeners.forEach((listener) => listener(snapshot));
 }
 
-function traceSummary(): string | undefined {
-  const t = consumeLastTrace();
-  return t ? `${t.method} ${t.path} → ${t.status} · ${t.summary}` : undefined;
+function clearAutoTimer(id: string) {
+  const state = timers.get(id);
+  if (state?.timerId) clearTimeout(state.timerId);
+  timers.delete(id);
 }
 
-/** Show a transient toast. Auto-dismisses after ~6s; click ✕ to dismiss early. */
-export function showToast(type: 'success' | 'error', message: string) {
-  if (timer) clearTimeout(timer);
-  emit({ type, message, trace: traceSummary() });
-  timer = setTimeout(() => emit(null), 6000);
+function clearExitTimer(id: string) {
+  const t = exitTimers.get(id);
+  if (t) clearTimeout(t);
+  exitTimers.delete(id);
 }
 
-export function toastError(err: unknown, fallback = 'Something went wrong.') {
+function removeToastImmediate(id: string) {
+  clearAutoTimer(id);
+  clearExitTimer(id);
+  queue = queue.filter((item) => item.id !== id);
+  notify();
+}
+
+function startAutoTimer(id: string, durationMs: number) {
+  if (durationMs <= 0) return;
+  clearAutoTimer(id);
+  const timerId = setTimeout(() => {
+    dismissToast(id);
+  }, durationMs);
+  timers.set(id, {
+    timerId,
+    startedAt: Date.now(),
+    remainingMs: durationMs,
+    paused: false,
+  });
+}
+
+export function pauseToast(id: string): void {
+  const state = timers.get(id);
+  if (!state || state.paused) return;
+  if (state.timerId) clearTimeout(state.timerId);
+  const elapsed = Date.now() - state.startedAt;
+  timers.set(id, {
+    timerId: null,
+    startedAt: state.startedAt,
+    remainingMs: Math.max(0, state.remainingMs - elapsed),
+    paused: true,
+  });
+}
+
+export function resumeToast(id: string): void {
+  const state = timers.get(id);
+  if (!state || !state.paused) return;
+  const target = queue.find((item) => item.id === id);
+  if (!target || target.closing) {
+    timers.delete(id);
+    return;
+  }
+  const remaining = Math.max(400, state.remainingMs);
+  const timerId = setTimeout(() => {
+    dismissToast(id);
+  }, remaining);
+  timers.set(id, {
+    timerId,
+    startedAt: Date.now(),
+    remainingMs: remaining,
+    paused: false,
+  });
+}
+
+export function dismissToast(id?: string): void {
+  if (!id) {
+    [...queue].forEach((item) => removeToastImmediate(item.id));
+    return;
+  }
+  const target = queue.find((item) => item.id === id);
+  if (!target || target.closing) return;
+
+  clearAutoTimer(id);
+  if (prefersReducedMotion()) {
+    removeToastImmediate(id);
+    return;
+  }
+
+  queue = queue.map((item) => (item.id === id ? { ...item, closing: true } : item));
+  notify();
+  clearExitTimer(id);
+  const exitId = setTimeout(() => {
+    removeToastImmediate(id);
+  }, EXIT_ANIMATION_MS);
+  exitTimers.set(id, exitId);
+}
+
+function captureTrace(): ToastTrace | undefined {
+  const trace = consumeLastTrace();
+  if (!trace) return undefined;
+  return {
+    method: trace.method,
+    path: trace.path,
+    status: trace.status,
+    summary: trace.summary,
+    crudOp: trace.crudOp,
+    sqlObject: trace.sqlObject,
+    sqlStatement: trace.sqlStatement,
+    message: trace.message,
+  };
+}
+
+/** Show a queued transient toast. Auto-dismisses after ~4.5s (pauses on hover/focus). */
+export function showToast(type: ToastVariant, message: string, options: ShowToastOptions = {}): string {
+  const id = `toast-${++seq}`;
+  const durationMs = options.durationMs ?? DEFAULT_DURATION_MS;
+  const trace = options.trace === undefined ? captureTrace() : (options.trace ?? undefined);
+
+  if (queue.length >= MAX_TOASTS) {
+    const oldest = queue.find((item) => !item.closing) ?? queue[0];
+    if (oldest) removeToastImmediate(oldest.id);
+  }
+
+  queue = [...queue, { id, type, message, trace, durationMs }];
+  notify();
+  startAutoTimer(id, durationMs);
+  return id;
+}
+
+export function toastError(err: unknown, fallback = 'Something went wrong.'): string {
   if (err instanceof ApiError) {
     const issues = extractIssues(err.details);
-    showToast('error', issues.length ? `${err.message} ${issues.join(' ')}` : err.message || fallback);
-    return;
+    return showToast('error', issues.length ? `${err.message} ${issues.join(' ')}` : err.message || fallback);
   }
   const rawMessage = err && typeof err === 'object' && 'message' in err ? (err as { message?: unknown }).message : null;
   const message = typeof rawMessage === 'string' && rawMessage.trim() ? rawMessage : fallback;
-  showToast('error', message);
+  return showToast('error', message);
 }
 
 /** Pull "path: message" strings out of the backend's validation `details.issues` payload. */
@@ -71,53 +204,109 @@ function extractIssues(details: unknown): string[] {
     .slice(0, 3);
 }
 
+const VARIANT_META: Record<ToastVariant, { icon: typeof CheckCircle2; iconClass: string; label: string }> = {
+  success: { icon: CheckCircle2, iconClass: 'text-[var(--pckal-emerald-text)]', label: 'Success' },
+  error: { icon: AlertCircle, iconClass: 'text-[var(--pckal-danger-text)]', label: 'Error' },
+  warning: { icon: AlertTriangle, iconClass: 'text-[var(--pckal-amber-text)]', label: 'Warning' },
+  info: { icon: Info, iconClass: 'text-[var(--pckal-blue-text)]', label: 'Information' },
+};
+
 export function ToastViewport() {
-  const [toast, setToast] = useState<ToastMessage | null>(current);
+  const [toasts, setToasts] = useState<ToastMessage[]>(queue);
   const { presentationMode } = useDebug();
 
   useEffect(() => {
-    const listener: Listener = setToast;
+    const listener: Listener = setToasts;
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
     };
   }, []);
 
-  if (!toast) return null;
+  if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none">
-      <div
-        className={`pckal-toast-enter pointer-events-auto flex items-start gap-2.5 px-4 py-2.5 rounded-lg shadow-2xl ring-1 text-sm font-medium max-w-md ${
-          toast.type === 'success'
-            ? 'bg-[var(--pckal-emerald-bg)] text-[var(--pckal-emerald-text)] ring-[var(--pckal-emerald-ring)]'
-            : 'bg-[var(--pckal-rose-bg)] text-[var(--pckal-rose-text)] ring-[var(--pckal-rose-ring)]'
-        }`}
-        role="status"
-      >
-        {toast.type === 'success' ? (
-          <CheckCircle2 className="w-4 h-4 flex-none mt-0.5" />
-        ) : (
-          <XCircle className="w-4 h-4 flex-none mt-0.5" />
-        )}
-        <div className="min-w-0">
-          <div>{toast.message}</div>
-          {toast.trace && !presentationMode && (
-            <div className="mt-1 flex items-center gap-1 text-[10px] font-mono opacity-80">
-              <Terminal className="w-3 h-3 flex-none" />
-              <span className="truncate">{toast.trace}</span>
+    <div
+      className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] w-[min(32rem,calc(100vw-2rem))] flex flex-col gap-2 items-center pointer-events-none"
+      aria-live="polite"
+      aria-relevant="additions text"
+    >
+      {toasts.map((toast) => {
+        const meta = VARIANT_META[toast.type];
+        const Icon = meta.icon;
+        const isAssertive = toast.type === 'error' || toast.type === 'warning';
+        const trace = toast.trace;
+        const isRejected =
+          Boolean(trace) &&
+          (toast.type === 'error' || (trace?.status ?? 200) >= 400 || trace?.crudOp === 'ERROR');
+        const traceText = trace ? trace.sqlStatement || trace.summary : '';
+
+        return (
+          <div
+            key={toast.id}
+            role={isAssertive ? 'alert' : 'status'}
+            aria-live={isAssertive ? 'assertive' : 'polite'}
+            aria-atomic="true"
+            onMouseEnter={() => pauseToast(toast.id)}
+            onMouseLeave={() => resumeToast(toast.id)}
+            onFocus={() => pauseToast(toast.id)}
+            onBlur={(ev) => {
+              if (!ev.currentTarget.contains(ev.relatedTarget as Node | null)) {
+                resumeToast(toast.id);
+              }
+            }}
+            className={`${
+              toast.closing ? 'pckal-toast-exit' : 'pckal-toast-enter'
+            } pointer-events-auto w-full bg-[var(--pckal-surface-1)] text-[var(--pckal-text-primary)] rounded-lg shadow-2xl ring-1 ring-[var(--pckal-border-2)] px-4 py-3 flex items-start gap-3`}
+          >
+            <Icon className={`w-4 h-4 mt-0.5 flex-none ${meta.iconClass}`} aria-hidden="true" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-semibold leading-snug break-words">
+                <span className="sr-only">{meta.label}: </span>
+                {toast.message}
+              </div>
+              {trace && !presentationMode && (
+                <div
+                  className={`debug-chrome mt-2 rounded-md border px-2.5 py-2 ${
+                    isRejected
+                      ? 'border-[var(--pckal-rose-border)] bg-[var(--pckal-rose-bg)]'
+                      : 'border-[var(--pckal-emerald-border)] bg-[var(--pckal-terminal-bg)]'
+                  }`}
+                >
+                  <div
+                    className={`flex items-center gap-1.5 text-[9px] uppercase tracking-wider font-bold mb-1 ${
+                      isRejected ? 'text-[var(--pckal-danger-soft-text)]' : 'text-[var(--pckal-terminal-green)]'
+                    }`}
+                  >
+                    <Terminal className="w-3 h-3 flex-none" aria-hidden="true" />
+                    <span>
+                      {isRejected ? 'Rejected / rolled back' : 'Committed'} · SQL trace · {trace.method} {trace.path} (
+                      {trace.status})
+                    </span>
+                  </div>
+                  {traceText && (
+                    <div
+                      className={`font-mono text-[10px] leading-relaxed break-all ${
+                        isRejected ? 'text-[var(--pckal-rose-soft-text)]' : 'text-[var(--pckal-terminal-muted)]'
+                      }`}
+                    >
+                      {traceText}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Dismiss"
-          className="flex-none p-0.5 opacity-60 hover:opacity-100"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+            <button
+              type="button"
+              onClick={() => dismissToast(toast.id)}
+              aria-label="Dismiss notification"
+              className="text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)] flex-none p-0.5 -mr-1 rounded"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

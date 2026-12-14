@@ -1,17 +1,26 @@
 /*
     File: frontend/src/pages/customer/ProfilePage.tsx
     Target Object(s): GET/PATCH /api/users/me
-    Description: Customer profile page for editing full name, email, phone, and address via PATCH /api/users/me, plus an optional password-change section (currentPassword + newPassword).
+    Description: Narrow single-card profile layout with heading inside the primary card, address textarea, role/status badges, and separate password-change card with visibility toggles.
     Prerequisites: frontend/src/context/AuthContext.tsx refreshUser, usersApi.updateMe, theme/tokens.css
 */
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi } from '../../api/api-endpoints';
 import { showToast } from '../../components/ui/Toast';
-import { ApiError } from '../../api/api-client';
-import { StatusBadge } from '../../components/ui/StatusBadge';
+import { RoleBadge, StatusBadge } from '../../components/ui/StatusBadge';
 import { DbBadge } from '../../components/ui/DbBadge';
+import { extractApiFormErrors, FormErrorSummary, FormSuccessBanner } from '../../components/ui/FieldError';
+import {
+  FormField,
+  getInputClassName,
+  SubmitButton,
+  TextareaField,
+  TextInputField,
+  useFormSubmit,
+} from '../../components/ui/FormField';
 
 export function ProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -21,10 +30,17 @@ export function ProfilePage() {
   const [address, setAddress] = useState(user?.address ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [pwBusy, setPwBusy] = useState(false);
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+
+  const profileSubmit = useFormSubmit();
+  const passwordSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [profileSaved, setProfileSaved] = useState<string | null>(null);
   const [pwError, setPwError] = useState<string | null>(null);
+  const [pwFieldErrors, setPwFieldErrors] = useState<Record<string, string>>({});
+  const [pwSaved, setPwSaved] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -37,120 +53,196 @@ export function ProfilePage() {
   const handleProfile = async (ev: FormEvent) => {
     ev.preventDefault();
     setError(null);
-    setBusy(true);
-    try {
-      await usersApi.updateMe({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim() || null,
-        address: address.trim() || null,
-      });
-      await refreshUser();
-      showToast('success', 'Profile updated.');
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not update profile.');
-    } finally {
-      setBusy(false);
-    }
+    setFieldErrors({});
+    setProfileSaved(null);
+    await profileSubmit.run(async () => {
+      try {
+        await usersApi.updateMe({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim() || null,
+          address: address.trim() || null,
+        });
+        await refreshUser();
+        setProfileSaved('Profile details saved.');
+        showToast('success', 'Profile updated.');
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not update profile.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
   const handlePassword = async (ev: FormEvent) => {
     ev.preventDefault();
     setPwError(null);
-    setPwBusy(true);
-    try {
-      await usersApi.updateMe({ currentPassword, newPassword });
-      setCurrentPassword('');
-      setNewPassword('');
-      showToast('success', 'Password changed.');
-    } catch (err) {
-      setPwError(err instanceof ApiError ? err.message : 'Could not change password.');
-    } finally {
-      setPwBusy(false);
-    }
+    setPwFieldErrors({});
+    setPwSaved(null);
+    await passwordSubmit.run(async () => {
+      try {
+        await usersApi.updateMe({ currentPassword, newPassword });
+        setCurrentPassword('');
+        setNewPassword('');
+        setPwSaved('Password updated.');
+        showToast('success', 'Password changed.');
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not change password.');
+        setPwError(parsed.summary);
+        setPwFieldErrors(parsed.fieldErrors);
+      }
+    });
   };
 
   if (!user) return null;
 
-  const inputCls =
-    'w-full px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] focus:border-[#9929EA] focus:ring-2 focus:ring-[#9929EA]/25 outline-none placeholder:text-[var(--pckal-placeholder)]';
-
   return (
-    <div className="pckal-view-enter max-w-2xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">Profile <DbBadge obj="Users" className="ml-2 align-middle" /></h1>
-      <div className="flex items-center gap-2 mb-5 text-xs text-[var(--pckal-text-muted)]">
-        <span className="font-mono">@{user.username}</span>
-        <StatusBadge status={user.status} />
-        {user.roles.map((r) => (
-          <StatusBadge key={r} status={r === 'administrator' ? 'active' : r} />
-        ))}
-      </div>
+    <div className="pckal-view-enter max-w-xl mx-auto px-4 lg:px-6 py-6 space-y-5">
+      <form
+        onSubmit={handleProfile}
+        className="bg-[var(--pckal-surface-1)] rounded-xl ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4"
+      >
+        <div className="pb-3.5 border-b border-[var(--pckal-border-1)]">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Account profile</h1>
+            <DbBadge obj="Users" />
+          </div>
+          <div className="flex items-center gap-2 mt-2 text-xs text-[var(--pckal-text-muted)] flex-wrap">
+            <span className="font-mono">@{user.username}</span>
+            <StatusBadge status={user.status} />
+            {user.roles.map((r) => (
+              <RoleBadge key={r} role={r} />
+            ))}
+          </div>
+        </div>
 
-      <form onSubmit={handleProfile} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4">
-        <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">Account details</div>
-        <div>
-          <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="fullName">Full name</label>
-          <input id="fullName" required value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="email">Email</label>
-          <input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
-        </div>
+        <TextInputField
+          id="fullName"
+          label="Full name"
+          required
+          value={fullName}
+          onChange={(e) => setFullName(e.target.value)}
+          error={fieldErrors.fullName}
+        />
+
         <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="phone">Phone</label>
-            <input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} placeholder="+63 …" />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="address">Address</label>
-            <input id="address" value={address} onChange={(e) => setAddress(e.target.value)} className={inputCls} placeholder="Used to prefill checkout" />
-          </div>
+          <TextInputField
+            id="email"
+            label="Email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+          />
+          <TextInputField
+            id="phone"
+            label="Phone"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+63 …"
+            error={fieldErrors.phone}
+          />
         </div>
-        <button type="submit" disabled={busy} className="px-4 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium disabled:opacity-50">
-          {busy ? 'Saving…' : 'Save profile'}
-        </button>
-        {error && (
-          <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
-            {error}
-          </div>
-        )}
+
+        <TextareaField
+          id="address"
+          label="Default shipping address"
+          rows={2}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Street, barangay, city, province, postal code"
+          hint="Used to prefill checkout shipping details."
+          error={fieldErrors.address}
+        />
+
+        <SubmitButton pending={profileSubmit.pending} pendingLabel="Saving…" size="sm">
+          Save profile
+        </SubmitButton>
+        <FormSuccessBanner message={profileSaved} />
+        <FormErrorSummary error={error} />
       </form>
 
-      <form onSubmit={handlePassword} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4 mt-5">
-        <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">Change password</div>
-        <div>
-          <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="currentPassword">Current password</label>
-          <input
-            id="currentPassword"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            className={inputCls}
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-[var(--pckal-text-muted)] mb-1.5" htmlFor="newPassword">New password</label>
-          <input
-            id="newPassword"
-            type="password"
-            required
-            minLength={8}
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className={inputCls}
-          />
-        </div>
-        <button type="submit" disabled={pwBusy} className="px-4 py-2 rounded-md text-sm font-medium ring-1 ring-[var(--pckal-border-2)] text-[var(--pckal-text-primary)] hover:bg-[var(--pckal-hover)] disabled:opacity-50">
-          {pwBusy ? 'Updating…' : 'Update password'}
-        </button>
-        {pwError && (
-          <div className="text-xs text-[var(--pckal-danger-text)] bg-[var(--pckal-rose-bg)] ring-1 ring-[var(--pckal-rose-ring)] rounded-md px-3 py-2" role="alert">
-            {pwError}
-          </div>
-        )}
+      <form
+        onSubmit={handlePassword}
+        className="bg-[var(--pckal-surface-1)] rounded-xl ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4"
+      >
+        <h2 className="text-sm font-semibold text-[var(--pckal-text-primary)]">Change password</h2>
+
+        <FormField id="currentPassword" label="Current password" required error={pwFieldErrors.currentPassword}>
+          {({ id, describedBy, invalid }) => (
+            <div className="relative">
+              <input
+                id={id}
+                type={showCurrentPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                className={getInputClassName({ invalid, className: 'pr-10' })}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPassword((s) => !s)}
+                aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                aria-pressed={showCurrentPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)]"
+              >
+                {showCurrentPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+        </FormField>
+
+        <FormField
+          id="newPassword"
+          label="New password"
+          required
+          hint="Minimum 8 characters."
+          error={pwFieldErrors.newPassword}
+        >
+          {({ id, describedBy, invalid }) => (
+            <div className="relative">
+              <input
+                id={id}
+                type={showNewPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                className={getInputClassName({ invalid, className: 'pr-10' })}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((s) => !s)}
+                aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                aria-pressed={showNewPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)]"
+              >
+                {showNewPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+        </FormField>
+
+        <SubmitButton pending={passwordSubmit.pending} pendingLabel="Updating…" variant="secondary" size="sm">
+          Update password
+        </SubmitButton>
+        <FormSuccessBanner message={pwSaved} />
+        <FormErrorSummary error={pwError} />
       </form>
     </div>
   );

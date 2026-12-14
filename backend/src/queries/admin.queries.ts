@@ -78,18 +78,22 @@ export const adminQueries = {
     SELECT v.vendor_id, v.user_id, v.store_name, v.store_description,
            v.business_address, v.contact_number, v.account_status, v.created_at,
            u.username AS owner_username, u.email AS owner_email,
-           (SELECT COUNT(*) FROM Vendor_Products vp WHERE vp.vendor_id = v.vendor_id) AS listing_count
+           (SELECT COUNT(*) FROM Vendor_Products vp WHERE vp.vendor_id = v.vendor_id) AS listing_count,
+           vr.avg_seller_rating, vr.seller_rating_count
     FROM Vendors v
     JOIN Users u ON u.user_id = v.user_id
+    LEFT JOIN vw_vendor_ratings vr ON vr.vendor_id = v.vendor_id
     ORDER BY v.vendor_id`,
 
   vendorById: `
     SELECT v.vendor_id, v.user_id, v.store_name, v.store_description,
            v.business_address, v.contact_number, v.account_status, v.created_at,
            u.username AS owner_username, u.email AS owner_email,
-           (SELECT COUNT(*) FROM Vendor_Products vp WHERE vp.vendor_id = v.vendor_id) AS listing_count
+           (SELECT COUNT(*) FROM Vendor_Products vp WHERE vp.vendor_id = v.vendor_id) AS listing_count,
+           vr.avg_seller_rating, vr.seller_rating_count
     FROM Vendors v
     JOIN Users u ON u.user_id = v.user_id
+    LEFT JOIN vw_vendor_ratings vr ON vr.vendor_id = v.vendor_id
     WHERE v.vendor_id = ?`,
 
   insertVendor: `
@@ -146,7 +150,10 @@ export const adminQueries = {
   listProducts: `
     SELECT p.product_id, p.product_name, p.brand, p.model_number, p.variant,
            p.description, p.category_id, c.category_name, p.created_at,
-           cpu.socket_type, gpu.chipset AS gpu_chipset,
+           cpu.socket_type, cpu.core_count, cpu.thread_count, cpu.base_clock_ghz,
+           cpu.boost_clock_ghz, cpu.tdp_watts AS cpu_tdp_watts,
+           gpu.chipset AS gpu_chipset, gpu.vram_capacity_gb, gpu.memory_type AS gpu_memory_type,
+           gpu.interface AS gpu_interface, gpu.tdp_watts AS gpu_tdp_watts,
            (SELECT COUNT(*) FROM Vendor_Products vp WHERE vp.product_id = p.product_id) AS listing_count
     FROM Products p
     JOIN Categories c ON c.category_id = p.category_id
@@ -208,20 +215,27 @@ export const adminQueries = {
   listListings: `
     SELECT vp.vendor_product_id, vp.vendor_id, v.store_name AS vendor_name,
            vp.product_id, p.product_name, p.brand, vp.seller_sku, vp.price,
+           vlp.effective_price, vlp.discount_per_unit, vlp.promotion_id,
            vp.listing_status, COALESCE(inv.quantity_on_hand, 0) AS quantity_on_hand,
            COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold
     FROM Vendor_Products vp
     JOIN Vendors v ON v.vendor_id = vp.vendor_id
     JOIN Products p ON p.product_id = vp.product_id
     LEFT JOIN Inventory inv ON inv.vendor_product_id = vp.vendor_product_id
+    LEFT JOIN vw_vendor_listing_pricing vlp ON vlp.vendor_product_id = vp.vendor_product_id
     ORDER BY vp.vendor_product_id`,
 
   listingById: `
-    SELECT vp.vendor_product_id, vp.vendor_id, vp.product_id, vp.seller_sku,
-           vp.price, vp.listing_status, COALESCE(inv.quantity_on_hand, 0) AS quantity_on_hand,
+    SELECT vp.vendor_product_id, vp.vendor_id, v.store_name AS vendor_name,
+           vp.product_id, p.product_name, p.brand, vp.seller_sku, vp.price,
+           vlp.effective_price, vlp.discount_per_unit, vlp.promotion_id,
+           vp.listing_status, COALESCE(inv.quantity_on_hand, 0) AS quantity_on_hand,
            COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold
     FROM Vendor_Products vp
+    JOIN Vendors v ON v.vendor_id = vp.vendor_id
+    JOIN Products p ON p.product_id = vp.product_id
     LEFT JOIN Inventory inv ON inv.vendor_product_id = vp.vendor_product_id
+    LEFT JOIN vw_vendor_listing_pricing vlp ON vlp.vendor_product_id = vp.vendor_product_id
     WHERE vp.vendor_product_id = ?`,
 
   updateAdminListing: `

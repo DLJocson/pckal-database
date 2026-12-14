@@ -81,12 +81,13 @@ export async function login(input: LoginRequest): Promise<LoginResponse> {
   if (!user) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid username/email or password.');
   }
-  if (user.account_status !== 'active') {
-    throw new HttpError(403, 'ACCOUNT_INACTIVE', 'This account is not active.');
-  }
+  // Verify password before revealing account status to avoid an account-status oracle.
   const ok = await bcrypt.compare(input.password, normalizeHash(user.password_hash));
   if (!ok) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'Invalid username/email or password.');
+  }
+  if (user.account_status !== 'active') {
+    throw new HttpError(403, 'ACCOUNT_INACTIVE', 'This account is not active.');
   }
 
   const { roles, vendor } = await buildPrincipal(user);
@@ -120,6 +121,9 @@ export async function me(userId: number, activeRole: RoleName): Promise<AuthMeRe
   );
   const user = rows[0];
   if (!user) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+  if (user.account_status !== 'active') {
+    throw new HttpError(403, 'ACCOUNT_INACTIVE', 'This account is not active.');
+  }
   const { roles, vendor } = await buildPrincipal(user);
   return {
     id: user.user_id,
@@ -145,6 +149,9 @@ export async function switchContext(userId: number, input: SwitchContextRequest)
   );
   const user = rows[0];
   if (!user) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+  if (user.account_status !== 'active') {
+    throw new HttpError(403, 'ACCOUNT_INACTIVE', 'This account is not active.');
+  }
 
   const { roles, vendor } = await buildPrincipal(user);
   if (!roles.includes(input.role)) {

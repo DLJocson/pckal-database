@@ -14,12 +14,23 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --pckal-navbar-h: 56px;
+  --pckal-workspace-banner-h: 0px;
+  --pckal-header-h: calc(var(--pckal-navbar-h) + var(--pckal-workspace-banner-h));
+}
+
+.app-header--with-workspace {
+  --pckal-workspace-banner-h: 36px;
+}
+
 * { box-sizing: border-box; }
 
-html { min-width: 320px; background: var(--pckal-canvas); }
+html { background: var(--pckal-canvas); }
 
 body {
   margin: 0;
+  overflow-x: clip;
   background-color: var(--pckal-canvas);
   background-image:
     radial-gradient(ellipse 900px 480px at 12% -8%, rgba(153, 41, 234, 0.10), transparent 60%),
@@ -68,16 +79,19 @@ table td, table th { vertical-align: middle; }
   border-bottom: 1px solid var(--pckal-border-2);
 }
 .dashboard-table td { padding-top: .55rem !important; padding-bottom: .55rem !important; }
-.dashboard-table th:last-child, .dashboard-table td:last-child { text-align: right; white-space: nowrap; }
+:where(.dashboard-table th:last-child, .dashboard-table td:last-child) { text-align: right; white-space: nowrap; }
 .dashboard-table tbody tr { transition: background-color 150ms ease; }
 .dashboard-table tbody tr:hover { background-color: var(--pckal-hover); }
 .dashboard-table tbody tr td { border-top: 1px solid var(--pckal-border-1); }
 .dashboard-table tbody tr:first-child td { border-top: 0; }
 
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 2px solid #9929EA;
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--pckal-accent-text);
   outline-offset: 2px;
 }
+
+.debug-chrome { transition: opacity .15s ease; }
+.sql-drawer-backdrop { background: var(--pckal-overlay); backdrop-filter: blur(3px); }
 
 .pckal-pcb-grid {
   background-color: var(--pckal-grid-bg);
@@ -89,6 +103,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .pckal-card-hover { transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease, border-color 200ms ease; }
+html:not(.dark) .pckal-card-hover { box-shadow: 0 1px 2px rgba(17, 14, 27, 0.04); }
 .pckal-card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 28px -8px var(--pckal-card-shadow); }
 button { transition: transform 150ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
 button:active:not(:disabled) { transform: scale(0.98); }
@@ -98,17 +113,36 @@ select option { background: var(--pckal-surface-1); color: var(--pckal-text-prim
 @keyframes pckalFadeRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 .pckal-view-enter { animation: pckalFadeRise 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes pckalBackdropFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pckalBackdropFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes pckalDialogScale { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes pckalDialogScaleOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.97); } }
+@keyframes pckalDrawerSlideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
 .pckal-modal-backdrop { animation: pckalBackdropFade 180ms ease both; }
+.pckal-modal-backdrop-exit { animation: pckalBackdropFadeOut 150ms ease both; }
 .pckal-modal-dialog { animation: pckalDialogScale 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes pckalToastUp { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
-.pckal-toast-enter { animation: pckalToastUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both; left: 50%; }
+.pckal-modal-dialog-exit { animation: pckalDialogScaleOut 150ms ease both; }
+.pckal-drawer-panel { animation: pckalDrawerSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes pckalToastUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes pckalToastOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(10px); } }
+.pckal-toast-enter { animation: pckalToastUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.pckal-toast-exit { animation: pckalToastOut 160ms ease both; }
+@keyframes pckalBadgeBump {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+.pckal-badge-bump { animation: pckalBadgeBump 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+.pckal-glow-purple { box-shadow: 0 0 0 1px rgba(153, 41, 234, 0.35), 0 0 24px -6px rgba(153, 41, 234, 0.45); }
 .pckal-emblem-glow { box-shadow: 0 0 16px -2px rgba(153, 41, 234, 0.65); }
+.pckal-theme-toggle { justify-content: center; }
+@media (min-width: 640px) {
+  .pckal-theme-toggle { min-width: 66px; }
+}
+.pckal-theme-toggle:focus-visible { outline: 2px solid var(--pckal-accent-text); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pckal-view-enter, .pckal-modal-backdrop, .pckal-modal-dialog, .pckal-toast-enter { animation: none !important; }
-  .pckal-toast-enter { transform: translate(-50%, 0) !important; }
-  .pckal-card-hover, .pckal-card-hover:hover, button, input, select, textarea { transition: none !important; transform: none !important; }
+  .pckal-view-enter, .pckal-modal-backdrop, .pckal-modal-backdrop-exit, .pckal-modal-dialog, .pckal-modal-dialog-exit, .pckal-drawer-panel, .pckal-toast-enter, .pckal-toast-exit, .pckal-badge-bump, .animate-pulse { animation: none !important; }
+  .pckal-card-hover, .pckal-card-hover:hover, .debug-chrome, button, input, select, textarea { transition: none !important; transform: none !important; }
 }
 
 /* Presentation mode: hide all developer/database debug chrome. The

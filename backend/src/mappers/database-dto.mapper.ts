@@ -182,6 +182,8 @@ export interface OfferRow extends RowDataPacket {
   discount_value: number | null;
   promo_start_date?: unknown;
   promo_end_date?: unknown;
+  avg_seller_rating?: number | null;
+  seller_rating_count?: number | null;
 }
 
 export function mapOffer(row: OfferRow): OfferDto {
@@ -209,6 +211,13 @@ export function mapOffer(row: OfferRow): OfferDto {
             value: num(row.discount_value),
             startDate: toDateOnly(row.promo_start_date),
             endDate: toDateOnly(row.promo_end_date),
+          }
+        : undefined,
+    vendorRating:
+      row.seller_rating_count !== undefined
+        ? {
+            average: numOrNull(row.avg_seller_rating),
+            count: num(row.seller_rating_count),
           }
         : undefined,
   };
@@ -388,6 +397,10 @@ export interface VendorOrderRow extends RowDataPacket {
   vendor_id: number;
   vendor_order_status: string;
   vendor_name?: string;
+  order_date?: Date | string;
+  customer_name?: string;
+  payment_status?: string | null;
+  payment_method?: string | null;
   shipment_id?: number | null;
   shipment_status?: string | null;
   carrier_name?: string | null;
@@ -446,6 +459,11 @@ export function mapOrderItem(row: OrderItemRow): OrderItemDto {
 export function mapVendorOrder(row: VendorOrderRow, items: OrderItemDto[]): VendorOrderDto {
   return {
     vendorOrderId: row.vendor_order_id,
+    orderId: row.order_id,
+    orderDate: row.order_date != null ? dateStr(row.order_date) ?? undefined : undefined,
+    customerName: row.customer_name,
+    paymentStatus: row.payment_status !== undefined ? row.payment_status : undefined,
+    paymentMethod: row.payment_method !== undefined ? row.payment_method : undefined,
     vendorId: row.vendor_id,
     vendorName: row.vendor_name ?? '',
     status: row.vendor_order_status,
@@ -505,6 +523,7 @@ export interface InventoryTxnRow extends RowDataPacket {
   vendor_product_id: number;
   transaction_type: string;
   quantity_change: number;
+  balance_after?: number | null;
   reason: string | null;
   transaction_date: Date | string;
 }
@@ -515,6 +534,7 @@ export function mapInventoryTransaction(row: InventoryTxnRow): InventoryTransact
     vendorProductId: row.vendor_product_id,
     transactionType: row.transaction_type,
     quantityChange: num(row.quantity_change),
+    balanceAfter: row.balance_after !== undefined && row.balance_after !== null ? num(row.balance_after) : undefined,
     reason: row.reason,
     transactionDate: dateStr(row.transaction_date) ?? '',
   };
@@ -596,6 +616,8 @@ export interface AdminVendorRow extends RowDataPacket {
   owner_username?: string;
   owner_email?: string;
   listing_count?: number;
+  avg_seller_rating?: number | null;
+  seller_rating_count?: number | null;
 }
 
 export function mapAdminVendor(row: AdminVendorRow): AdminVendorDto {
@@ -611,6 +633,8 @@ export function mapAdminVendor(row: AdminVendorRow): AdminVendorDto {
     status: row.account_status,
     createdAt: dateStr(row.created_at) ?? '',
     listingCount: num(row.listing_count),
+    avgSellerRating: numOrNull(row.avg_seller_rating),
+    sellerRatingCount: num(row.seller_rating_count),
   };
 }
 
@@ -624,12 +648,22 @@ export interface AdminProductRow extends RowDataPacket {
   category_id: number;
   category_name?: string;
   socket_type?: string | null;
+  core_count?: number | null;
+  thread_count?: number | null;
+  base_clock_ghz?: number | null;
+  boost_clock_ghz?: number | null;
+  cpu_tdp_watts?: number | null;
   gpu_chipset?: string | null;
+  vram_capacity_gb?: number | null;
+  gpu_memory_type?: string | null;
+  gpu_interface?: string | null;
+  gpu_tdp_watts?: number | null;
   created_at: Date | string;
   listing_count?: number;
 }
 
 export function mapAdminProduct(row: AdminProductRow): AdminProductDto {
+  const type = deriveProductType(row);
   return {
     id: row.product_id,
     name: row.product_name,
@@ -639,7 +673,28 @@ export function mapAdminProduct(row: AdminProductRow): AdminProductDto {
     description: row.description,
     categoryId: row.category_id,
     categoryName: row.category_name ?? '',
-    type: deriveProductType(row),
+    type,
+    cpu:
+      type === 'cpu' && row.core_count != null
+        ? {
+            socketType: String(row.socket_type),
+            coreCount: num(row.core_count),
+            threadCount: num(row.thread_count),
+            baseClockGhz: num(row.base_clock_ghz),
+            boostClockGhz: numOrNull(row.boost_clock_ghz),
+            tdpWatts: num(row.cpu_tdp_watts),
+          }
+        : undefined,
+    gpu:
+      type === 'gpu' && row.vram_capacity_gb != null
+        ? {
+            chipset: String(row.gpu_chipset),
+            vramCapacityGb: num(row.vram_capacity_gb),
+            memoryType: String(row.gpu_memory_type),
+            interface: String(row.gpu_interface),
+            tdpWatts: numOrNull(row.gpu_tdp_watts),
+          }
+        : undefined,
     listingCount: num(row.listing_count),
     createdAt: dateStr(row.created_at) ?? '',
   };
@@ -674,12 +729,24 @@ export interface AdminListingRow extends RowDataPacket {
   brand: string;
   seller_sku: string;
   price: number;
+  effective_price?: number | null;
+  discount_per_unit?: number | null;
+  promotion_id?: number | null;
   listing_status: string;
   quantity_on_hand?: number | null;
   low_stock_threshold?: number | null;
 }
 
 export function mapAdminListing(row: AdminListingRow): AdminListingDto {
+  const regularPrice = num(row.price);
+  const effectivePrice =
+    row.effective_price !== undefined && row.effective_price !== null
+      ? num(row.effective_price)
+      : regularPrice;
+  const discountPerUnit =
+    row.discount_per_unit !== undefined && row.discount_per_unit !== null
+      ? num(row.discount_per_unit)
+      : 0;
   return {
     vendorProductId: row.vendor_product_id,
     vendorId: row.vendor_id,
@@ -688,7 +755,10 @@ export function mapAdminListing(row: AdminListingRow): AdminListingDto {
     productName: row.product_name,
     brand: row.brand,
     vendorSku: row.seller_sku,
-    price: num(row.price),
+    price: regularPrice,
+    effectivePrice,
+    discountPerUnit,
+    hasPromotion: row.promotion_id != null || discountPerUnit > 0,
     status: row.listing_status,
     quantityOnHand: num(row.quantity_on_hand ?? 0),
     lowStockThreshold: num(row.low_stock_threshold ?? 5),

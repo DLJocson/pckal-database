@@ -11,6 +11,7 @@ import * as reportsService from '../services/reports.service';
 import { authenticate, requireAuth, requireActiveRole } from '../middleware/authentication.middleware';
 import { validate } from '../middleware/validation.middleware';
 import {
+  adminListingCreateSchema,
   adminUserPatchSchema,
   adminUserSchema,
   adminVendorPatchSchema,
@@ -50,7 +51,7 @@ adminRouter.patch('/users/:id', validate({ params: idParamSchema, body: adminUse
   try {
     const { id } = req.validated?.params as { id: number };
     const body = req.validated?.body as Parameters<typeof adminService.updateUser>[1];
-    res.json(await adminService.updateUser(id, body));
+    res.json(await adminService.updateUser(id, body, req.user!.sub));
   } catch (err) {
     next(err);
   }
@@ -59,7 +60,7 @@ adminRouter.patch('/users/:id', validate({ params: idParamSchema, body: adminUse
 adminRouter.delete('/users/:id', validate({ params: idParamSchema }), async (req, res, next) => {
   try {
     const { id } = req.validated?.params as { id: number };
-    await adminService.deleteUser(id);
+    await adminService.deleteUser(id, req.user!.sub);
     res.status(204).end();
   } catch (err) {
     next(err);
@@ -193,6 +194,15 @@ adminRouter.delete('/products/:id', validate({ params: idParamSchema }), async (
 adminRouter.get('/listings', async (_req, res, next) => {
   try {
     res.json(await adminService.listListings());
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.post('/listings', validate({ body: adminListingCreateSchema }), async (req, res, next) => {
+  try {
+    const body = req.validated?.body as Parameters<typeof adminService.createListing>[0];
+    res.status(201).json(await adminService.createListing(body));
   } catch (err) {
     next(err);
   }

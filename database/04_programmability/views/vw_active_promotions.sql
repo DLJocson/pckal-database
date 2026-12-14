@@ -14,33 +14,44 @@ USE pckal_db;
 
 CREATE OR REPLACE VIEW vw_active_promotions AS
 SELECT
-    pr.promotion_id,
-    pr.vendor_product_id,
-    v.vendor_id,
-    v.store_name AS vendor_name,
-    p.product_id,
-    p.product_name,
-    p.brand,
-    vp.seller_sku,
-    vp.listing_status,
-    pr.discount_type,
-    pr.discount_value,
-    pr.start_date,
-    pr.end_date,
-    vp.price AS regular_price,
-    pricing.promotional_price,
-    ROUND(vp.price - pricing.promotional_price, 2) AS savings_per_unit
-FROM Promotions pr
-JOIN Vendor_Products vp ON vp.vendor_product_id = pr.vendor_product_id
-JOIN Products p ON p.product_id = vp.product_id
-JOIN Vendors v ON v.vendor_id = vp.vendor_id
-JOIN (
+    active.promotion_id,
+    active.vendor_product_id,
+    active.vendor_id,
+    active.vendor_name,
+    active.product_id,
+    active.product_name,
+    active.brand,
+    active.seller_sku,
+    active.listing_status,
+    active.discount_type,
+    active.discount_value,
+    active.start_date,
+    active.end_date,
+    active.regular_price,
+    active.promotional_price,
+    ROUND(active.regular_price - active.promotional_price, 2) AS savings_per_unit
+FROM (
     SELECT
-        vp2.vendor_product_id,
-        fn_calculate_promotional_price(vp2.vendor_product_id, CURDATE())
-            AS promotional_price
-    FROM Vendor_Products vp2
-) pricing ON pricing.vendor_product_id = vp.vendor_product_id
-WHERE CURDATE() BETWEEN pr.start_date AND pr.end_date
-  AND vp.listing_status = 'active'
-  AND v.account_status = 'active';
+        pr.promotion_id,
+        pr.vendor_product_id,
+        v.vendor_id,
+        v.store_name AS vendor_name,
+        p.product_id,
+        p.product_name,
+        p.brand,
+        vp.seller_sku,
+        vp.listing_status,
+        pr.discount_type,
+        pr.discount_value,
+        pr.start_date,
+        pr.end_date,
+        vp.price AS regular_price,
+        fn_calculate_promotional_price(vp.vendor_product_id, CURDATE()) AS promotional_price
+    FROM Promotions pr
+    JOIN Vendor_Products vp ON vp.vendor_product_id = pr.vendor_product_id
+    JOIN Products p ON p.product_id = vp.product_id
+    JOIN Vendors v ON v.vendor_id = vp.vendor_id
+    WHERE CURDATE() BETWEEN pr.start_date AND pr.end_date
+      AND vp.listing_status = 'active'
+      AND v.account_status = 'active'
+) active;

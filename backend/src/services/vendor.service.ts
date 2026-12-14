@@ -71,18 +71,36 @@ async function requireVendor(userId: number): Promise<VendorRowDb> {
   const [rows] = await vendorPool.query<VendorRowDb[]>(vendorQueries.vendorByUserId, [userId]);
   const vendor = rows[0];
   if (!vendor) throw new HttpError(404, 'NOT_FOUND', 'No vendor account is linked to this user.');
+  if (vendor.account_status !== 'active') {
+    throw new HttpError(403, 'VENDOR_INACTIVE', 'This vendor storefront is not active.');
+  }
   return vendor;
 }
 
 export async function updateMyVendor(userId: number, input: VendorProfileInput): Promise<VendorProfileDto> {
   const vendor = await requireVendor(userId);
-  await vendorPool.query(vendorQueries.updateVendorProfile, [
-    input.storeName ?? null,
-    input.description ?? null,
-    input.address ?? null,
-    input.phone ?? null,
-    vendor.vendor_id,
-  ]);
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (input.storeName !== undefined) {
+    sets.push('store_name = ?');
+    params.push(input.storeName);
+  }
+  if (input.description !== undefined) {
+    sets.push('store_description = ?');
+    params.push(input.description);
+  }
+  if (input.address !== undefined) {
+    sets.push('business_address = ?');
+    params.push(input.address);
+  }
+  if (input.phone !== undefined) {
+    sets.push('contact_number = ?');
+    params.push(input.phone);
+  }
+  if (sets.length > 0) {
+    params.push(vendor.vendor_id);
+    await vendorPool.query(`UPDATE Vendors SET ${sets.join(', ')} WHERE vendor_id = ?`, params);
+  }
   return getMyVendor(userId);
 }
 
@@ -97,6 +115,8 @@ export async function listListings(userId: number): Promise<VendorListingDto[]> 
 export async function createListing(userId: number, input: ListingInput): Promise<VendorListingDto> {
   const vendor = await requireVendor(userId);
   const conn = await vendorPool.getConnection();
+  let vendorProductId: number;
+  const initialQty = input.quantityOnHand ?? 0;
   try {
     await conn.beginTransaction();
     const [result] = await conn.query<ResultSetHeader>(vendorQueries.insertListing, [
@@ -106,58 +126,90 @@ export async function createListing(userId: number, input: ListingInput): Promis
       input.price,
       input.status ?? 'active',
     ]);
-    const vendorProductId = result.insertId;
+    vendorProductId = result.insertId;
+    // Start Inventory at 0 and record initial stock through sp_adjust_inventory
+    // so Inventory.quantity_on_hand always reconciles with Inventory_Transactions.
     await conn.query(vendorQueries.insertInventory, [
       vendorProductId,
-      input.quantityOnHand ?? 0,
+      0,
       input.lowStockThreshold ?? 5,
     ]);
     await conn.commit();
-    const [rows] = await vendorPool.query<VendorListingRow[]>(
-      `SELECT vp.vendor_product_id, vp.product_id, p.product_name, p.brand,
-              p.model_number, p.variant, c.category_name, vp.seller_sku, vp.price,
-              vp.listing_status, vp.listed_at,
-              COALESCE(inv.quantity_on_hand, 0) AS quantity_on_hand,
-              COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold
-         FROM Vendor_Products vp
-         JOIN Products p ON p.product_id = vp.product_id
-         JOIN Categories c ON c.category_id = p.category_id
-         LEFT JOIN Inventory inv ON inv.vendor_product_id = vp.vendor_product_id
-        WHERE vp.vendor_product_id = ?`,
-      [vendorProductId],
-    );
-    return mapVendorListing(rows[0]);
   } catch (err) {
     await conn.rollback().catch(() => undefined);
     throw err;
   } finally {
     conn.release();
   }
+
+  if (initialQty > 0) {
+    await vendorPool.query(vendorQueries.adjustInventoryCall, [
+      vendorProductId,
+      'restock',
+      initialQty,
+      'Initial stock',
+    ]);
+  }
+
+  const [rows] = await vendorPool.query<VendorListingRow[]>(
+    `SELECT vp.vendor_product_id, vp.product_id, p.product_name, p.brand,
+            p.model_number, p.variant, c.category_name, vp.seller_sku, vp.price,
+            vp.listing_status, vp.listed_at,
+            COALESCE(inv.quantity_on_hand, 0) AS quantity_on_hand,
+            COALESCE(inv.low_stock_threshold, 5) AS low_stock_threshold
+       FROM Vendor_Products vp
+       JOIN Products p ON p.product_id = vp.product_id
+       JOIN Categories c ON c.category_id = p.category_id
+       LEFT JOIN Inventory inv ON inv.vendor_product_id = vp.vendor_product_id
+      WHERE vp.vendor_product_id = ?`,
+    [vendorProductId],
+  );
+  return mapVendorListing(rows[0]);
 }
 
 export async function updateListing(userId: number, vendorProductId: number, input: ListingPatch): Promise<VendorListingDto> {
   const vendor = await requireVendor(userId);
   const conn = await vendorPool.getConnection();
+  let stockDelta = 0;
   try {
     await conn.beginTransaction();
-    const [result] = await conn.query<ResultSetHeader>(vendorQueries.updateListing, [
-      input.vendorSku ?? null,
-      input.price ?? null,
-      input.status ?? null,
-      vendorProductId,
-      vendor.vendor_id,
-    ]);
-    if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
-    if (input.quantityOnHand !== undefined || input.lowStockThreshold !== undefined) {
-      const [invRows] = await conn.query<RowDataPacket[]>(vendorQueries.inventoryByListing, [vendorProductId]);
-      if (invRows[0]) {
-        await conn.query(vendorQueries.updateInventoryStock, [
-          input.quantityOnHand ?? Number(invRows[0].quantity_on_hand),
-          input.lowStockThreshold ?? null,
-          vendorProductId,
-        ]);
-      }
+    const [existingRows] = await conn.query<RowDataPacket[]>(
+      `SELECT vendor_product_id, vendor_id FROM Vendor_Products WHERE vendor_product_id = ? FOR UPDATE`,
+      [vendorProductId],
+    );
+    const existing = existingRows[0];
+    if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
+    if (Number(existing.vendor_id) !== vendor.vendor_id) {
+      throw new HttpError(403, 'FORBIDDEN', 'Listing belongs to another vendor.');
     }
+
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (input.productId !== undefined) { sets.push('product_id = ?'); params.push(input.productId); }
+    if (input.vendorSku !== undefined) { sets.push('seller_sku = ?'); params.push(input.vendorSku); }
+    if (input.price !== undefined) { sets.push('price = ?'); params.push(input.price); }
+    if (input.status !== undefined) { sets.push('listing_status = ?'); params.push(input.status); }
+    if (sets.length > 0) {
+      params.push(vendorProductId);
+      await conn.query(`UPDATE Vendor_Products SET ${sets.join(', ')} WHERE vendor_product_id = ?`, params);
+    }
+
+    if (input.lowStockThreshold !== undefined) {
+      await conn.query(
+        `UPDATE Inventory SET low_stock_threshold = ? WHERE vendor_product_id = ?`,
+        [input.lowStockThreshold, vendorProductId],
+      );
+    }
+
+    if (input.quantityOnHand !== undefined) {
+      const [invRows] = await conn.query<RowDataPacket[]>(
+        `SELECT quantity_on_hand FROM Inventory WHERE vendor_product_id = ? FOR UPDATE`,
+        [vendorProductId],
+      );
+      const currentQty = Number(invRows[0]?.quantity_on_hand ?? 0);
+      stockDelta = input.quantityOnHand - currentQty;
+    }
+
     await conn.commit();
   } catch (err) {
     await conn.rollback().catch(() => undefined);
@@ -165,6 +217,16 @@ export async function updateListing(userId: number, vendorProductId: number, inp
   } finally {
     conn.release();
   }
+
+  if (stockDelta !== 0) {
+    await vendorPool.query(vendorQueries.adjustInventoryCall, [
+      vendorProductId,
+      'adjustment',
+      stockDelta,
+      'Listing stock update',
+    ]);
+  }
+
   const [rows] = await vendorPool.query<VendorListingRow[]>(
     `SELECT vp.vendor_product_id, vp.product_id, p.product_name, p.brand,
             p.model_number, p.variant, c.category_name, vp.seller_sku, vp.price,
@@ -183,6 +245,15 @@ export async function updateListing(userId: number, vendorProductId: number, inp
 
 export async function deleteListing(userId: number, vendorProductId: number): Promise<void> {
   const vendor = await requireVendor(userId);
+  const [ownerRows] = await vendorPool.query<RowDataPacket[]>(
+    `SELECT vendor_id FROM Vendor_Products WHERE vendor_product_id = ?`,
+    [vendorProductId],
+  );
+  if (!ownerRows[0]) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
+  if (Number(ownerRows[0].vendor_id) !== vendor.vendor_id) {
+    throw new HttpError(403, 'FORBIDDEN', 'Listing belongs to another vendor.');
+  }
+
   const [refRows] = await vendorPool.query<RowDataPacket[]>(vendorQueries.listingReferenceCounts, [
     vendorProductId,
     vendorProductId,
@@ -190,9 +261,17 @@ export async function deleteListing(userId: number, vendorProductId: number): Pr
     vendorProductId,
   ]);
   const refs = refRows[0] ?? {};
-  const blocking = Number(refs.order_items ?? 0) + Number(refs.transactions ?? 0) + Number(refs.promotions ?? 0);
+  const blocking =
+    Number(refs.order_items ?? 0) +
+    Number(refs.transactions ?? 0) +
+    Number(refs.promotions ?? 0) +
+    Number(refs.cart_items ?? 0);
   if (blocking > 0) {
-    throw new HttpError(409, 'LISTING_IN_USE', 'Listing is referenced by orders, inventory transactions, or promotions.');
+    throw new HttpError(
+      409,
+      'LISTING_IN_USE',
+      'Listing is referenced by orders, carts, inventory transactions, or promotions.',
+    );
   }
   const [result] = await vendorPool.query<ResultSetHeader>(vendorQueries.deleteListing, [
     vendorProductId,
@@ -241,7 +320,8 @@ export async function adjustInventory(userId: number, vendorProductId: number, i
     `SELECT vendor_id FROM Vendor_Products WHERE vendor_product_id = ?`,
     [vendorProductId],
   );
-  if (!ownerRows[0] || Number(ownerRows[0].vendor_id) !== vendor.vendor_id) {
+  if (!ownerRows[0]) throw new HttpError(404, 'NOT_FOUND', 'Inventory item not found.');
+  if (Number(ownerRows[0].vendor_id) !== vendor.vendor_id) {
     throw new HttpError(403, 'FORBIDDEN', 'Inventory item belongs to another vendor.');
   }
   await vendorPool.query(vendorQueries.adjustInventoryCall, [
@@ -250,8 +330,20 @@ export async function adjustInventory(userId: number, vendorProductId: number, i
     input.quantityChange,
     input.reason ?? null,
   ]);
-  const [rows] = await vendorPool.query<RowDataPacket[]>(vendorQueries.inventoryByListing, [vendorProductId]);
-  return rows[0] ?? null;
+  const [rows] = await vendorPool.query<RowDataPacket[]>(vendorQueries.inventoryByListingDetail, [vendorProductId]);
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    vendorProductId: Number(r.vendor_product_id),
+    productId: Number(r.product_id),
+    productName: String(r.product_name),
+    brand: String(r.brand),
+    vendorSku: String(r.seller_sku),
+    listingStatus: String(r.listing_status),
+    quantityOnHand: Number(r.quantity_on_hand),
+    lowStockThreshold: Number(r.low_stock_threshold),
+    updatedAt: r.updated_at == null ? null : new Date(r.updated_at).toISOString(),
+  };
 }
 
 // ---------- Orders / fulfillment ----------
@@ -260,15 +352,20 @@ export async function listVendorOrders(userId: number): Promise<VendorOrderDto[]
   await requireVendor(userId);
   // vendorSuborders filters by Vendors.user_id directly.
   const [rows] = await vendorPool.query<VendorOrderRow[]>(ordersQueries.vendorSuborders, [userId]);
-  const result: VendorOrderDto[] = [];
-  for (const row of rows) {
-    const [itemRows] = await vendorPool.query<Parameters<typeof mapOrderItem>[0][]>(
-      ordersQueries.itemsForVendorOrder,
-      [row.vendor_order_id],
-    );
-    result.push(mapVendorOrder(row, itemRows.map(mapOrderItem)));
+  if (rows.length === 0) return [];
+  const voIds = rows.map((r) => Number(r.vendor_order_id));
+  const [itemRows] = await vendorPool.query<Parameters<typeof mapOrderItem>[0][]>(
+    ordersQueries.itemsForVendorOrders,
+    [voIds],
+  );
+  const itemsByVo = new Map<number, ReturnType<typeof mapOrderItem>[]>();
+  for (const item of itemRows) {
+    const voId = Number(item.vendor_order_id);
+    const list = itemsByVo.get(voId) ?? [];
+    list.push(mapOrderItem(item));
+    itemsByVo.set(voId, list);
   }
-  return result;
+  return rows.map((row) => mapVendorOrder(row, itemsByVo.get(Number(row.vendor_order_id)) ?? []));
 }
 
 async function requireOwnedVendorOrder(userId: number, vendorOrderId: number) {
@@ -286,7 +383,18 @@ export async function updateVendorOrderStatus(
   vendorOrderId: number,
   input: VendorOrderStatus,
 ): Promise<void> {
-  await requireOwnedVendorOrder(userId, vendorOrderId);
+  const vo = await requireOwnedVendorOrder(userId, vendorOrderId);
+  const current = String(vo.vendor_order_status);
+  if (current === input.status) {
+    // Idempotent no-op; avoids prematurely mutating parent order status on pending -> pending.
+    return;
+  }
+  if (current === 'completed' || current === 'cancelled') {
+    throw new HttpError(400, 'BUSINESS_RULE_VIOLATION', 'Status update failed: cannot modify a terminal vendor suborder.');
+  }
+  if (current === 'shipped' && input.status === 'cancelled') {
+    throw new HttpError(400, 'BUSINESS_RULE_VIOLATION', 'Status update failed: cannot cancel a vendor suborder that has already shipped.');
+  }
   if (input.status === 'shipped') {
     const carrier = input.carrierName?.trim();
     const tracking = input.trackingNumber?.trim();
@@ -314,15 +422,60 @@ export async function updateShipment(
   shipmentId: number,
   input: ShipmentPatch,
 ) {
-  await requireOwnedVendorOrder(userId, vendorOrderId);
-  const [result] = await vendorPool.query<ResultSetHeader>(vendorQueries.updateShipment, [
-    input.carrierName ?? null,
-    input.trackingNumber ?? null,
-    input.status ?? null,
-    shipmentId,
-    vendorOrderId,
-  ]);
-  if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Shipment not found.');
+  const vo = await requireOwnedVendorOrder(userId, vendorOrderId);
+  if (vo.vendor_order_status === 'cancelled') {
+    throw new HttpError(400, 'BUSINESS_RULE_VIOLATION', 'Cannot update shipment for a cancelled vendor suborder.');
+  }
+
+  const [existingRows] = await vendorPool.query<RowDataPacket[]>(
+    `SELECT shipment_id, shipment_status, carrier_name, tracking_number
+       FROM Shipments
+      WHERE shipment_id = ? AND vendor_order_id = ?`,
+    [shipmentId, vendorOrderId],
+  );
+  const existing = existingRows[0];
+  if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Shipment not found.');
+
+  if (existing.shipment_status === 'cancelled' || existing.shipment_status === 'delivered') {
+    if (input.status && input.status !== existing.shipment_status && !(existing.shipment_status === 'delivered' && input.status === 'returned')) {
+      throw new HttpError(400, 'BUSINESS_RULE_VIOLATION', `Cannot transition shipment from '${existing.shipment_status}' to '${input.status}'.`);
+    }
+  }
+
+  const nextCarrier = input.carrierName !== undefined ? (input.carrierName?.trim() || null) : existing.carrier_name;
+  const nextTracking = input.trackingNumber !== undefined ? (input.trackingNumber?.trim() || null) : existing.tracking_number;
+  if (input.status === 'shipped' && (!nextCarrier || !nextTracking)) {
+    throw new HttpError(400, 'VALIDATION', 'carrierName and trackingNumber are required when shipment status is shipped.');
+  }
+
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (input.carrierName !== undefined) {
+    sets.push('carrier_name = ?');
+    params.push(input.carrierName?.trim() || null);
+  }
+  if (input.trackingNumber !== undefined) {
+    sets.push('tracking_number = ?');
+    params.push(input.trackingNumber?.trim() || null);
+  }
+  if (input.status !== undefined) {
+    sets.push('shipment_status = ?');
+    params.push(input.status);
+    if (input.status === 'shipped') {
+      sets.push('shipped_at = COALESCE(shipped_at, NOW())');
+    } else if (input.status === 'delivered') {
+      sets.push('delivered_at = COALESCE(delivered_at, NOW())');
+    }
+  }
+
+  if (sets.length > 0) {
+    params.push(shipmentId, vendorOrderId);
+    await vendorPool.query(
+      `UPDATE Shipments SET ${sets.join(', ')} WHERE shipment_id = ? AND vendor_order_id = ?`,
+      params,
+    );
+  }
+
   const [rows] = await vendorPool.query<RowDataPacket[]>(
     `SELECT * FROM Shipments WHERE shipment_id = ?`,
     [shipmentId],
@@ -351,20 +504,32 @@ async function requireOwnedPromotion(userId: number, promotionId: number) {
 
 export async function createPromotion(userId: number, input: PromotionInput): Promise<VendorPromotionDto> {
   const vendor = await requireVendor(userId);
-  const [ownerRows] = await vendorPool.query<RowDataPacket[]>(
-    `SELECT vendor_id FROM Vendor_Products WHERE vendor_product_id = ?`,
-    [input.vendorProductId],
-  );
-  if (!ownerRows[0] || Number(ownerRows[0].vendor_id) !== vendor.vendor_id) {
-    throw new HttpError(403, 'FORBIDDEN', 'Listing belongs to another vendor.');
+  const conn = await vendorPool.getConnection();
+  let promotionId: number;
+  try {
+    await conn.beginTransaction();
+    const [ownerRows] = await conn.query<RowDataPacket[]>(
+      `SELECT vendor_id FROM Vendor_Products WHERE vendor_product_id = ? FOR UPDATE`,
+      [input.vendorProductId],
+    );
+    if (!ownerRows[0] || Number(ownerRows[0].vendor_id) !== vendor.vendor_id) {
+      throw new HttpError(403, 'FORBIDDEN', 'Listing belongs to another vendor.');
+    }
+    const [result] = await conn.query<ResultSetHeader>(vendorQueries.insertPromotion, [
+      input.vendorProductId,
+      input.type,
+      input.value,
+      input.startDate,
+      input.endDate,
+    ]);
+    promotionId = result.insertId;
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
   }
-  const [result] = await vendorPool.query<ResultSetHeader>(vendorQueries.insertPromotion, [
-    input.vendorProductId,
-    input.type,
-    input.value,
-    input.startDate,
-    input.endDate,
-  ]);
   const [rows] = await vendorPool.query<VendorPromotionRow[]>(
     `SELECT pr.promotion_id, pr.vendor_product_id, p.product_name, pr.discount_type,
             pr.discount_value, pr.start_date, pr.end_date, pr.created_at,
@@ -377,31 +542,46 @@ export async function createPromotion(userId: number, input: PromotionInput): Pr
        JOIN Vendor_Products vp ON vp.vendor_product_id = pr.vendor_product_id
        JOIN Products p ON p.product_id = vp.product_id
       WHERE pr.promotion_id = ?`,
-    [result.insertId],
+    [promotionId],
   );
   return mapVendorPromotion(rows[0]);
 }
 
 export async function updatePromotion(userId: number, promotionId: number, input: PromotionPatch): Promise<VendorPromotionDto> {
-  await requireOwnedPromotion(userId, promotionId);
+  const existing = await requireOwnedPromotion(userId, promotionId);
   const vendor = await requireVendor(userId);
-  if (input.vendorProductId !== undefined) {
-    const [ownerRows] = await vendorPool.query<RowDataPacket[]>(
-      `SELECT vendor_id FROM Vendor_Products WHERE vendor_product_id = ?`,
-      [input.vendorProductId],
+  const targetVpId = input.vendorProductId ?? Number(existing.vendor_product_id);
+  const nextType = input.type ?? String(existing.discount_type);
+  const nextValue = input.value ?? Number(existing.discount_value);
+  if (nextType === 'percentage' && nextValue > 100) {
+    throw new HttpError(400, 'VALIDATION', 'Percentage discount cannot exceed 100%.');
+  }
+
+  const conn = await vendorPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [ownerRows] = await conn.query<RowDataPacket[]>(
+      `SELECT vendor_id FROM Vendor_Products WHERE vendor_product_id = ? FOR UPDATE`,
+      [targetVpId],
     );
     if (!ownerRows[0] || Number(ownerRows[0].vendor_id) !== vendor.vendor_id) {
       throw new HttpError(403, 'FORBIDDEN', 'Listing belongs to another vendor.');
     }
+    await conn.query(vendorQueries.updatePromotion, [
+      input.vendorProductId ?? null,
+      input.type ?? null,
+      input.value ?? null,
+      input.startDate ?? null,
+      input.endDate ?? null,
+      promotionId,
+    ]);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
   }
-  await vendorPool.query(vendorQueries.updatePromotion, [
-    input.vendorProductId ?? null,
-    input.type ?? null,
-    input.value ?? null,
-    input.startDate ?? null,
-    input.endDate ?? null,
-    promotionId,
-  ]);
   const [rows] = await vendorPool.query<VendorPromotionRow[]>(
     `SELECT pr.promotion_id, pr.vendor_product_id, p.product_name, pr.discount_type,
             pr.discount_value, pr.start_date, pr.end_date, pr.created_at,
@@ -429,10 +609,12 @@ export async function deletePromotion(userId: number, promotionId: number): Prom
 
 export async function getSalesSummary(userId: number): Promise<VendorSalesSummaryDto> {
   const vendor = await requireVendor(userId);
-  const [salesRows, ratingRows, lowRows] = await Promise.all([
+  const [salesRows, ratingRows, lowRows, monthlyRows, productRows] = await Promise.all([
     vendorPool.query<RowDataPacket[]>(vendorQueries.salesSummary, [vendor.vendor_id]),
     vendorPool.query<RowDataPacket[]>(vendorQueries.vendorRating, [vendor.vendor_id]),
     vendorPool.query<RowDataPacket[]>(vendorQueries.lowStock, [vendor.vendor_id]),
+    vendorPool.query<RowDataPacket[]>(vendorQueries.monthlySalesByVendor, [vendor.vendor_id]),
+    vendorPool.query<RowDataPacket[]>(vendorQueries.salesByProductForVendor, [vendor.vendor_id]),
   ]);
   const sales = salesRows[0]?.[0] ?? {};
   const rating = ratingRows[0]?.[0] ?? {};
@@ -450,5 +632,22 @@ export async function getSalesSummary(userId: number): Promise<VendorSalesSummar
     sellerRatingCount: Number(rating.seller_rating_count ?? 0),
     lowStockCount: lowStock.filter((r) => Number(r.quantity_on_hand) > 0).length,
     outOfStockCount: lowStock.filter((r) => Number(r.quantity_on_hand) <= 0).length,
+    monthlySales: monthlyRows[0].map((m) => ({
+      year: Number(m.sales_year),
+      month: Number(m.sales_month),
+      label: String(m.year_month_label),
+      completedSuborders: Number(m.completed_suborders_count ?? 0),
+      unitsSold: Number(m.total_units_sold ?? 0),
+      grossSales: Number(m.gross_sales ?? 0),
+      totalDiscounts: Number(m.total_discounts ?? 0),
+      netSales: Number(m.net_sales ?? 0),
+    })),
+    salesByProduct: productRows[0].map((p) => ({
+      productId: Number(p.product_id),
+      productName: String(p.product_name),
+      brand: String(p.brand),
+      unitsSold: Number(p.units_sold ?? 0),
+      netSales: Number(p.net_sales ?? 0),
+    })),
   };
 }

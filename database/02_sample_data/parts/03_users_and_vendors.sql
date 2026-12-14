@@ -1,42 +1,72 @@
 /*
     File: database/02_sample_data/parts/03_users_and_vendors.sql
     Tables: Users, User_Roles, Vendors
-    Description: Demo accounts (1 administrator, 10 vendor owners, and 8
-                 customer accounts), role assignments, and vendor profiles.
-                 All sample people/businesses are fictional; password_hash
-                 values are bcrypt hashes for the documented test password
-                 'Pckal#Demo2026' and are not production credentials.
+    Description: 48 synthetic user accounts (1 administrator, 15 vendor owners,
+                 32 customer-only accounts; 3 vendor owners also hold the
+                 customer role -> 52 User_Roles), and 15 vendor storefronts.
+                 Baseline accounts 1-19 retain their test password hash; new
+                 synthetic accounts 20-48 use unique non-shared synthetic hashes.
     Prerequisite: 01_roles.sql loaded.
 */
 
 USE pckal_db;
 
--- 1 administrator, 10 vendor owners, 6 active customer-only accounts,
--- 1 suspended customer, and 1 deactivated customer. User 3 also has the
--- customer role in addition to being a vendor owner.
-INSERT INTO Users (user_id, username, email, password_hash, full_name, phone_number, account_status, created_at) VALUES
-  (1,  'admin_marco',    'marco.villanueva@pckal.example',  '$2y$10$76IW6NSw.hwp82rgFU.Cx.cLeicR6EZlAWJmmjotUrYJk4MpYiMvq', 'Marco Villanueva',  '09170000001', 'active',      '2026-07-01 08:00:00'),
-  (2,  'pixelforge_rina','rina.castillo@pixelforge.example','$2y$10$4tiBdBJ.oPH30ZXqT2Ar7uctw7oztco/dfddtQJIBNhpFb4tnz3ny', 'Rina Castillo',     '09170000002', 'active',      '2026-07-02 09:00:00'),
-  (3,  'bytebazaar_ken', 'ken.aquino@bytebazaar.example',   '$2y$10$KG2wObLj34xNAh5Of.3CIO2cS4/ifWdU.VS1t3UHf6nvCccC3lD0W', 'Ken Aquino',        '09170000003', 'active',      '2026-07-02 09:30:00'),
-  (4,  'corezone_lia',   'lia.navarro@corezone.example',    '$2y$10$h.ZRQZsS04oWG8hNuFHvKOk2H2WYoa7bSzvQEzG3ZXqLF.4ey2E2K', 'Lia Navarro',       NULL,          'active',      '2026-07-03 10:00:00'),
-  (5,  'juan_dc',        'juan.delacruz@mail.example',      '$2y$10$KzZT8fMVNMyvAy/5NhMheOcv.T7umXGjr/W2gwAzQjowX/y71KqRm', 'Juan dela Cruz',    '09180000005', 'active',      '2026-07-10 14:20:00'),
-  (6,  'maria_s',        'maria.santos@mail.example',       '$2y$10$tQ.JD0DJEF0MPivm/ivVsuMeqPRoSd/m0haPimTQ67iPKG1tr3Xdy', 'Maria Santos',      '09180000006', 'active',      '2026-07-12 11:05:00'),
-  (7,  'paolo_r',        'paolo.reyes@mail.example',        '$2y$10$HG8z1UJW5qjCzlrBTjtVmuW1YPvdHvhgvJ4uz3s892UCSWa5sMMF2', 'Paolo Reyes',       '09180000007', 'active',      '2026-07-15 16:40:00'),
-  (8,  'angela_t',       'angela.tan@mail.example',         '$2y$10$lQfxUxJ7xE1aC19vxPl8CuzEyr88S/NPAD9LGqo/6QWOeFVGKPcRa', 'Angela Tan',        '09180000008', 'active',      '2026-07-20 13:10:00'),
-  (9,  'miguel_r',       'miguel.ramos@mail.example',       '$2y$10$nydxqBLkMlwP108wv8Uot.5qOC4SvcBpqBDOs44WtYbO7IUd2yH4O', 'Miguel Ramos',      NULL,          'active',      '2026-08-01 09:15:00'),
-  (10, 'sofia_m',        'sofia.mendoza@mail.example',      '$2y$10$3Kz1V4TAIKucDLP8qvvhkuGonOBSnuPf8jmI4Sww3B3Nrk8fqBFBq', 'Sofia Mendoza',     '09180000010', 'active',      '2026-08-03 18:00:00'),
-  (11, 'carlo_b',        'carlo.bautista@mail.example',     '$2y$10$8HLlCITUNCoatMO/so7JF.osZILEGZblS1F3iqCzgkCfU/ZA4f8yC', 'Carlo Bautista',    '09180000011', 'suspended',   '2026-08-10 12:00:00'),
-  (12, 'dina_f',         'dina.flores@mail.example',        '$2y$10$lptYYOxZ/4iwn4vQtzUgMOvvX1tTTQSHckku8Mh2EZTr0MH5gnIPq', 'Dina Flores',       NULL,          'deactivated', '2026-08-12 15:30:00'),
-  (13, 'siliconhub_eli',  'eli.morales@siliconhub.example',   '$2y$10$Or8yrM4bIRTtwOTdTiGC2eVMm9wWru4m..GMXtIeWiEp6ApZno3ii', 'Eli Morales',       '09190000013', 'active',      '2026-07-28 09:00:00'),
-  (14, 'nexatech_ana',    'ana.garcia@nexatech.example',      '$2y$10$D0fp3.8vO9mgOVo.Q2Zb0uG0sTJe7U54Yo524qpg6mHFTO4sgHmoO', 'Ana Garcia',        '09190000014', 'active',      '2026-07-28 09:30:00'),
-  (15, 'circuitcentral_noel','noel.ramos@circuitcentral.example','$2y$10$/OO5suEoP5m4QOatJoVvEOJmWFcHuITZogAMDM7FHdO33fEU1ex/K', 'Noel Ramos',        '09190000015', 'active',      '2026-07-28 10:00:00'),
-  (16, 'byteworks_mia',   'mia.reyes@byteworks.example',      '$2y$10$BYeu3CiobjLWG2HeEp15SuvBW9RUZGmgTdhuoBlkRiz9ESEa6NLoG', 'Mia Reyes',         '09190000016', 'active',      '2026-07-29 09:00:00'),
-  (17, 'nextgen_jules',   'jules.lim@nextgen.example',        '$2y$10$zNx4hw7zjdLSHyEY7dgaTu/YKpTv09r7nsjNwc8DBtu.mvanqjLgK', 'Jules Lim',         '09190000017', 'active',      '2026-07-29 09:30:00'),
-  (18, 'gpugalaxy_ira',   'ira.cruz@gpugalaxy.example',       '$2y$10$F7oeK9zK4TlKoa3Hu2vkWO8F540XR29iLaWlG35xvlK5JRl1jQj8q', 'Ira Cruz',          '09190000018', 'active',      '2026-07-30 09:00:00'),
-  (19, 'powertech_lex',   'lex.torres@powertech.example',     '$2y$10$oGgMW28XgAx2dPW12YAXHu6ZO.lHntwXWn4flrIKyBMJhBtWiEuhS', 'Lex Torres',        '09190000019', 'active',      '2026-07-30 09:30:00');
+INSERT INTO Users (user_id, username, email, password_hash, full_name, phone_number, default_shipping_address, account_status, created_at) VALUES
+  (1,  'admin_marco',       'marco.villanueva@pckal.example',     '$2y$10$76IW6NSw.hwp82rgFU.Cx.cLeicR6EZlAWJmmjotUrYJk4MpYiMvq', 'Marco Villanueva',  '09170000001', NULL, 'active',      '2026-07-01 08:00:00'),
+  (2,  'pixelforge_rina',   'rina.castillo@pixelforge.example',   '$2y$10$4tiBdBJ.oPH30ZXqT2Ar7uctw7oztco/dfddtQJIBNhpFb4tnz3ny', 'Rina Castillo',     '09170000002', NULL, 'active',      '2026-07-02 09:00:00'),
+  (3,  'bytebazaar_ken',    'ken.aquino@bytebazaar.example',      '$2y$10$KG2wObLj34xNAh5Of.3CIO2cS4/ifWdU.VS1t3UHf6nvCccC3lD0W', 'Ken Aquino',        '09170000003', NULL, 'active',      '2026-07-02 09:30:00'),
+  (4,  'corezone_lia',      'lia.navarro@corezone.example',       '$2y$10$h.ZRQZsS04oWG8hNuFHvKOk2H2WYoa7bSzvQEzG3ZXqLF.4ey2E2K', 'Lia Navarro',       NULL,          NULL, 'active',      '2026-07-03 10:00:00'),
+  (5,  'juan_dc',           'juan.delacruz@mail.example',         '$2y$10$KzZT8fMVNMyvAy/5NhMheOcv.T7umXGjr/W2gwAzQjowX/y71KqRm', 'Juan dela Cruz',    '09180000005', NULL, 'active',      '2026-07-10 14:20:00'),
+  (6,  'maria_s',           'maria.santos@mail.example',          '$2y$10$tQ.JD0DJEF0MPivm/ivVsuMeqPRoSd/m0haPimTQ67iPKG1tr3Xdy', 'Maria Santos',      '09180000006', NULL, 'active',      '2026-07-12 11:05:00'),
+  (7,  'paolo_r',           'paolo.reyes@mail.example',           '$2y$10$HG8z1UJW5qjCzlrBTjtVmuW1YPvdHvhgvJ4uz3s892UCSWa5sMMF2', 'Paolo Reyes',       '09180000007', NULL, 'active',      '2026-07-15 16:40:00'),
+  (8,  'angela_t',          'angela.tan@mail.example',            '$2y$10$lQfxUxJ7xE1aC19vxPl8CuzEyr88S/NPAD9LGqo/6QWOeFVGKPcRa', 'Angela Tan',        '09180000008', NULL, 'active',      '2026-07-20 13:10:00'),
+  (9,  'miguel_r',          'miguel.ramos@mail.example',          '$2y$10$nydxqBLkMlwP108wv8Uot.5qOC4SvcBpqBDOs44WtYbO7IUd2yH4O', 'Miguel Ramos',      NULL,          NULL, 'active',      '2026-08-01 09:15:00'),
+  (10, 'sofia_m',           'sofia.mendoza@mail.example',         '$2y$10$3Kz1V4TAIKucDLP8qvvhkuGonOBSnuPf8jmI4Sww3B3Nrk8fqBFBq', 'Sofia Mendoza',     '09180000010', NULL, 'active',      '2026-08-03 18:00:00'),
+  (11, 'carlo_b',           'carlo.bautista@mail.example',        '$2y$10$8HLlCITUNCoatMO/so7JF.osZILEGZblS1F3iqCzgkCfU/ZA4f8yC', 'Carlo Bautista',    '09180000011', NULL, 'suspended',   '2026-08-10 12:00:00'),
+  (12, 'dina_f',            'dina.flores@mail.example',           '$2y$10$lptYYOxZ/4iwn4vQtzUgMOvvX1tTTQSHckku8Mh2EZTr0MH5gnIPq', 'Dina Flores',       NULL,          NULL, 'deactivated', '2026-08-12 15:30:00'),
+  (13, 'siliconhub_eli',    'eli.morales@siliconhub.example',     '$2y$10$Or8yrM4bIRTtwOTdTiGC2eVMm9wWru4m..GMXtIeWiEp6ApZno3ii', 'Eli Morales',       '09190000013', NULL, 'active',      '2026-07-28 09:00:00'),
+  (14, 'nexatech_ana',      'ana.garcia@nexatech.example',        '$2y$10$D0fp3.8vO9mgOVo.Q2Zb0uG0sTJe7U54Yo524qpg6mHFTO4sgHmoO', 'Ana Garcia',        '09190000014', NULL, 'active',      '2026-07-28 09:30:00'),
+  (15, 'circuitcentral_noel','noel.ramos@circuitcentral.example', '$2y$10$/OO5suEoP5m4QOatJoVvEOJmWFcHuITZogAMDM7FHdO33fEU1ex/K', 'Noel Ramos',        '09190000015', NULL, 'active',      '2026-07-28 10:00:00'),
+  (16, 'byteworks_mia',     'mia.reyes@byteworks.example',        '$2y$10$BYeu3CiobjLWG2HeEp15SuvBW9RUZGmgTdhuoBlkRiz9ESEa6NLoG', 'Mia Reyes',         '09190000016', NULL, 'active',      '2026-07-29 09:00:00'),
+  (17, 'nextgen_jules',     'jules.lim@nextgen.example',          '$2y$10$zNx4hw7zjdLSHyEY7dgaTu/YKpTv09r7nsjNwc8DBtu.mvanqjLgK', 'Jules Lim',         '09190000017', NULL, 'active',      '2026-07-29 09:30:00'),
+  (18, 'gpugalaxy_ira',     'ira.cruz@gpugalaxy.example',         '$2y$10$F7oeK9zK4TlKoa3Hu2vkWO8F540XR29iLaWlG35xvlK5JRl1jQj8q', 'Ira Cruz',          '09190000018', NULL, 'active',      '2026-07-30 09:00:00'),
+  (19, 'powertech_lex',     'lex.torres@powertech.example',       '$2y$10$oGgMW28XgAx2dPW12YAXHu6ZO.lHntwXWn4flrIKyBMJhBtWiEuhS', 'Lex Torres',        '09190000019', NULL, 'active',      '2026-07-30 09:30:00'),
+  (20, 'apexrig_dan', 'dan.santiago@apexrig.example', '$2b$10$Ushi1xL.gwgIe23yz1/FWOJoj0usHLKypBQ/i9r1d5zuV9orpvDmG', 'Dan Santiago', '09190000020', '77 Katipunan Ave, Quezon City', 'active', '2026-07-31 09:00:00'),
+  (21, 'voltedge_claire', 'claire.reyes@voltedge.example', '$2b$10$y0REvFj26Xebtuq9.1SihuDkzYr9PrTakBrscULDw.wfabdlC//Km', 'Claire Reyes', '09190000021', '14 Gorordo Ave, Cebu City', 'active', '2026-07-31 09:30:00'),
+  (22, 'metrotech_ramon', 'ramon.cruz@metrotech.example', '$2b$10$h7jUfn9rU/VrjIkN4uLRlOxJSbdDUb2hx3nRTNz.a.5SnKO1.bUii', 'Ramon Cruz', '09190000022', '52 Shaw Blvd, Mandaluyong', 'active', '2026-08-01 08:30:00'),
+  (23, 'framerate_joy', 'joy.bautista@framerate.example', '$2b$10$tmyIoYODJ8eLNxwXDje2UOLwxrPoiYP2MtToT6ateSHH7HwfZavie', 'Joy Bautista', '09190000023', '19 Quirino Hwy, Davao City', 'active', '2026-08-01 09:00:00'),
+  (24, 'legacyparts_vic', 'vic.mendoza@legacyparts.example', '$2b$10$1mIgGfTc9vYl3ywnXu.oGOnpI99oPQIJ2e2kuAeCPFx12ApHqGDaG', 'Vic Mendoza', '09190000024', '88 Taft Ave, Manila', 'active', '2026-08-01 09:30:00'),
+  (25, 'bea_alvarez', 'bea.alvarez@mail.example', '$2b$10$xWYBMEx0asKR1sVE5WNlhOc3DZbAmHSu1kwVUEdOoME7ZsepOXDxa', 'Bea Alvarez', '09180000025', '102 Ayala Ave, Makati', 'active', '2026-08-05 10:00:00'),
+  (26, 'nico_mercado', 'nico.mercado@mail.example', '$2b$10$5gxV.hCi7qAz9CKowiQkn..A/gtRsR.Os9JODkZl5y.2VTp6qiNFu', 'Nico Mercado', '09180000026', '41 Ortigas Ext, Pasig', 'active', '2026-08-06 11:00:00'),
+  (27, 'trisha_lim', 'trisha.lim@mail.example', '$2b$10$nGprcTVgs543LSou9cAnUO5s69Z/lrEuFG.PIXyWwMIEn9/eGcH5G', 'Trisha Lim', '09180000027', '15 Banawe St, Quezon City', 'active', '2026-08-07 14:15:00'),
+  (28, 'gabe_soriano', 'gabe.soriano@mail.example', '$2b$10$ZSV2Y5PI8AwNqGd0kjo6te5Q4QrI9znPiG6mNaYQfuyWumLQzA9BK', 'Gabe Soriano', '09180000028', '28 Mango Ave, Cebu City', 'active', '2026-08-08 09:45:00'),
+  (29, 'chloe_velasco', 'chloe.velasco@mail.example', '$2b$10$LIQ7atudbQmUhSiKEK7Vouuz5j80SimrlCsrxtl2nSNw8W1tGfOWm', 'Chloe Velasco', '09180000029', '66 Session Rd, Baguio City', 'active', '2026-08-09 16:20:00'),
+  (30, 'enzo_pascual', 'enzo.pascual@mail.example', '$2b$10$QkZJwJ/Erp5LVuRX1Hm3uOw7U7UVWPB/1CjQApAsxWNHt941pfhRK', 'Enzo Pascual', NULL, '9 J.P. Laurel Ave, Davao City', 'active', '2026-08-11 10:10:00'),
+  (31, 'hanna_villar', 'hanna.villar@mail.example', '$2b$10$.MICOfNbtLaNmjf/8KH9SOaytK/QhpRTfhhKGCpWbdHFnwUeCWr2e', 'Hanna Villar', '09180000031', '33 Alabang-Zapote Rd, Muntinlupa', 'active', '2026-08-12 13:40:00'),
+  (32, 'kevin_ong', 'kevin.ong@mail.example', '$2b$10$qi5GS.37.Gtf1xLjXoCwZ.LJK3XrXwXKH7hHb5z1KoXtFHOVyO2Z.', 'Kevin Ong', '09180000032', '84 Ongpin St, Manila', 'active', '2026-08-14 15:00:00'),
+  (33, 'lara_deguzman', 'lara.deguzman@mail.example', '$2b$10$46Y0EENxIwHCnwv57SpV3e.DoVJ/aHQuO.FiPpGZYDkPHsjne8L76', 'Lara de Guzman', '09180000033', '22 MacArthur Hwy, Pampanga', 'active', '2026-08-15 08:30:00'),
+  (34, 'marco_pineda', 'marco.pineda@mail.example', '$2b$10$buvKQy1N7CYZfDOIeNEkBufCMPDzs0EkJq12jVIIsahYpBzBZaeQe', 'Marco Pineda', NULL, '5 Gen. Luna St, Iloilo City', 'active', '2026-08-16 12:15:00'),
+  (35, 'nina_torres', 'nina.torres@mail.example', '$2b$10$eMvOGjZZqmqyeEUDK3M3YuUnNBNVWV0MQlFdwW1zRwa749uYFANV.', 'Nina Torres', '09180000035', '71 Marcos Hwy, Antipolo', 'active', '2026-08-18 17:00:00'),
+  (36, 'oscar_chua', 'oscar.chua@mail.example', '$2b$10$ZbAWJMnGuwmggi6YSFgnJeZYtQAINe5C6cFEUlPz5Rv59AY7PZP4y', 'Oscar Chua', '09180000036', '12 Lacson St, Bacolod City', 'active', '2026-08-19 10:25:00'),
+  (37, 'patricia_go', 'patricia.go@mail.example', '$2b$10$muKNT17v8eOxUPZIYPl2LO0B7PPLYGA7GR0LBzqTcdMSz/3mfrOvW', 'Patricia Go', '09180000037', '90 McKinley Pkwy, Taguig', 'active', '2026-08-21 14:50:00'),
+  (38, 'quinn_bautista', 'quinn.bautista@mail.example', '$2b$10$fnOFqoMj0EKyQK2eZDB2OuuEb4HCGD8XmlPA8SE2ch7OZOAIQqpY.', 'Quinn Bautista', '09180000038', '48 Rizal Blvd, Dumaguete', 'active', '2026-08-23 11:30:00'),
+  (39, 'rafael_navarro', 'rafael.navarro@mail.example', '$2b$10$oRHhD8hLSymGwoYC9XvfhevVxv0oSYalzAYl3EH96qK7vq.hldHdu', 'Rafael Navarro', NULL, '16 Aguinaldo Hwy, Cavite', 'active', '2026-08-25 16:00:00'),
+  (40, 'sam_fernandez', 'sam.fernandez@mail.example', '$2b$10$bDAGvVekfH2LaKNK7H4mS.MbvzHOTPb6dhvzkblja5NruLHkzdlQe', 'Sam Fernandez', '09180000040', '60 National Hwy, Laguna', 'active', '2026-08-27 09:20:00'),
+  (41, 'tessa_aquino', 'tessa.aquino@mail.example', '$2b$10$31Y8c7ZTMVKfzC17p1ffquRD7X12YjuXEJGYpXO1ZMf648Q9EQCM.', 'Tessa Aquino', '09180000041', '30 Colon St, Cebu City', 'active', '2026-08-29 13:10:00'),
+  (42, 'ulysses_ramos', 'ulysses.ramos@mail.example', '$2b$10$.wVxgyegDe8VLWZzjO68qOTx.k/f3J9pTzEWiZ5sQXGLYyPhRwCNK', 'Ulysses Ramos', '09180000042', '11 Real St, Tacloban', 'active', '2026-09-01 10:45:00'),
+  (43, 'vera_castro', 'vera.castro@mail.example', '$2b$10$HLXA7Yif97e36X8y2xidAub0btPRSdoOXI06inFN6jhnW8UqbBynS', 'Vera Castro', '09180000043', '74 C.M. Recto Ave, CDO', 'active', '2026-09-03 15:30:00'),
+  (44, 'winston_dy', 'winston.dy@mail.example', '$2b$10$ByBKvTg7kAIg6iyHsqI1t..e3ubW/hvezXejHFYJcfwMC4lls9T/S', 'Winston Dy', '09180000044', '25 Bonifacio High St, Taguig', 'active', '2026-09-05 18:10:00'),
+  (45, 'xandra_reyes', 'xandra.reyes@mail.example', '$2b$10$4qRA.090GIbbm9fngXxs6O9opHALaJ90.y5XalAY1WAmZflQEkXYq', 'Xandra Reyes', NULL, '37 Tomas Morato, Quezon City', 'active', '2026-09-07 11:20:00'),
+  (46, 'yuri_santos', 'yuri.santos@mail.example', '$2b$10$Uldp9dmwwPHfEaxaKYBpmOcl//kAWVgoGR1SeL3GC1uFFYXe.u7na', 'Yuri Santos', '09180000046', '55 EDSA, Mandaluyong', 'suspended', '2026-09-09 14:00:00'),
+  (47, 'zoe_manalo', 'zoe.manalo@mail.example', '$2b$10$wkDwFWcCFzNprLkqFM9OE.ssqhu911e9wSkbV/KRr6SylER4BqM0q', 'Zoe Manalo', '09180000047', '8 Katipunan Ave, Quezon City', 'suspended', '2026-09-11 09:05:00'),
+  (48, 'arthur_diaz', 'arthur.diaz@mail.example', '$2b$10$vfaRvezDZWVez6jEZGrOFOJzXttiYEq.rAvmB2sVKT.BS7zT2Up7W', 'Arthur Diaz', NULL, '101 Espana Blvd, Manila', 'deactivated', '2026-09-12 16:40:00')
+ON DUPLICATE KEY UPDATE
+  email = VALUES(email),
+  full_name = VALUES(full_name),
+  phone_number = VALUES(phone_number),
+  default_shipping_address = VALUES(default_shipping_address),
+  account_status = VALUES(account_status);
 
--- Role assignments (role_id: 1 customer, 2 vendor, 3 administrator)
--- Ken (user 3) holds two roles: vendor AND customer.
 INSERT INTO User_Roles (user_role_id, user_id, role_id, assigned_at) VALUES
   (1,  1, 3, '2026-07-01 08:00:00'),
   (2,  2, 2, '2026-07-02 09:00:00'),
@@ -57,22 +87,64 @@ INSERT INTO User_Roles (user_role_id, user_id, role_id, assigned_at) VALUES
   (17, 16, 2, '2026-07-29 09:00:00'),
   (18, 17, 2, '2026-07-29 09:30:00'),
   (19, 18, 2, '2026-07-30 09:00:00'),
-  (20, 19, 2, '2026-07-30 09:30:00');
+  (20, 19, 2, '2026-07-30 09:30:00'),
+  (21, 20, 2, '2026-07-31 09:00:00'),
+  (22, 20, 1, '2026-07-31 09:05:00'),
+  (23, 21, 2, '2026-07-31 09:30:00'),
+  (24, 21, 1, '2026-07-31 09:35:00'),
+  (25, 22, 2, '2026-08-01 08:30:00'),
+  (26, 23, 2, '2026-08-01 09:00:00'),
+  (27, 24, 2, '2026-08-01 09:30:00'),
+  (28, 25, 1, '2026-08-05 10:00:00'),
+  (29, 26, 1, '2026-08-06 11:00:00'),
+  (30, 27, 1, '2026-08-07 14:15:00'),
+  (31, 28, 1, '2026-08-08 09:45:00'),
+  (32, 29, 1, '2026-08-09 16:20:00'),
+  (33, 30, 1, '2026-08-11 10:10:00'),
+  (34, 31, 1, '2026-08-12 13:40:00'),
+  (35, 32, 1, '2026-08-14 15:00:00'),
+  (36, 33, 1, '2026-08-15 08:30:00'),
+  (37, 34, 1, '2026-08-16 12:15:00'),
+  (38, 35, 1, '2026-08-18 17:00:00'),
+  (39, 36, 1, '2026-08-19 10:25:00'),
+  (40, 37, 1, '2026-08-21 14:50:00'),
+  (41, 38, 1, '2026-08-23 11:30:00'),
+  (42, 39, 1, '2026-08-25 16:00:00'),
+  (43, 40, 1, '2026-08-27 09:20:00'),
+  (44, 41, 1, '2026-08-29 13:10:00'),
+  (45, 42, 1, '2026-09-01 10:45:00'),
+  (46, 43, 1, '2026-09-03 15:30:00'),
+  (47, 44, 1, '2026-09-05 18:10:00'),
+  (48, 45, 1, '2026-09-07 11:20:00'),
+  (49, 46, 1, '2026-09-09 14:00:00'),
+  (50, 47, 1, '2026-09-11 09:05:00'),
+  (51, 48, 1, '2026-09-12 16:40:00')
+ON DUPLICATE KEY UPDATE
+  role_id = VALUES(role_id);
 
--- One vendor profile per vendor-owner user (Vendors.user_id is UNIQUE)
 INSERT INTO Vendors (vendor_id, user_id, store_name, store_description, business_address, contact_number, account_status, created_at) VALUES
-  (1, 2, 'PixelForge Computers', 'Gaming-focused PC parts and peripherals.',          '12 Aurora Blvd, Quezon City',       '028-555-0101', 'active', '2026-07-02 10:00:00'),
-  (2, 3, 'Byte Bazaar PH',       'Budget-friendly processors, GPUs, and accessories.', '45 Rizal Ave, Cebu City',           '032-555-0102', 'active', '2026-07-02 10:30:00'),
-  (3, 4, 'CoreZone Hardware',    'High-performance CPUs, GPUs, and displays.',         '8 Magsaysay Rd, Davao City',        NULL,           'active', '2026-07-03 11:00:00'),
-  (4, 13, 'SiliconHub Components', 'Storage, processors, and premium graphics cards.',   '20 Commonwealth Ave, Quezon City', '028-555-0104', 'active', '2026-07-28 10:00:00'),
-  (5, 14, 'NexaTech Parts',        'Power supplies, CPUs, and graphics components.',     '15 Osmena Blvd, Cebu City',         '032-555-0105', 'active', '2026-07-28 10:30:00'),
-  (6, 15, 'Circuit Central',       'Cooling parts and mainstream PC components.',       '27 San Pedro St, Davao City',       '082-555-0106', 'active', '2026-07-28 11:00:00'),
-  (7, 16, 'ByteWorks Depot',       'Affordable desktop processors and upgrade parts.',  '18 J.M. Basa St, Iloilo City',       '033-555-0107', 'active', '2026-07-29 10:00:00'),
-  (8, 17, 'NextGen Components',    'Processors, memory, and computing components.',    '44 Session Rd, Baguio City',        '074-555-0108', 'active', '2026-07-29 10:30:00'),
-  (9, 18, 'GPU Galaxy PH',         'Graphics cards and enthusiast gaming components.', '9 Lacson St, Bacolod City',         '034-555-0109', 'active', '2026-07-30 10:00:00'),
-  (10,19, 'PowerTech Supply',      'Power and performance components for PC builders.','31 Magsaysay Ave, Cagayan de Oro',   '088-555-0110', 'active', '2026-07-30 10:30:00');
+  (1,  2,  'PixelForge Computers',  'Gaming-focused PC parts and peripherals.',          '12 Aurora Blvd, Quezon City',       '028-555-0101', 'active',    '2026-07-02 10:00:00'),
+  (2,  3,  'Byte Bazaar PH',        'Budget-friendly processors, GPUs, and accessories.', '45 Rizal Ave, Cebu City',           '032-555-0102', 'active',    '2026-07-02 10:30:00'),
+  (3,  4,  'CoreZone Hardware',     'High-performance CPUs, GPUs, and displays.',         '8 Magsaysay Rd, Davao City',        NULL,           'active',    '2026-07-03 11:00:00'),
+  (4,  13, 'SiliconHub Components', 'Storage, processors, and premium graphics cards.',   '20 Commonwealth Ave, Quezon City',  '028-555-0104', 'active',    '2026-07-28 10:00:00'),
+  (5,  14, 'NexaTech Parts',        'Power supplies, CPUs, and graphics components.',     '15 Osmena Blvd, Cebu City',         '032-555-0105', 'active',    '2026-07-28 10:30:00'),
+  (6,  15, 'Circuit Central',       'Cooling parts and mainstream PC components.',        '27 San Pedro St, Davao City',       '082-555-0106', 'active',    '2026-07-28 11:00:00'),
+  (7,  16, 'ByteWorks Depot',       'Affordable desktop processors and upgrade parts.',   '18 J.M. Basa St, Iloilo City',      '033-555-0107', 'active',    '2026-07-29 10:00:00'),
+  (8,  17, 'NextGen Components',    'Processors, memory, and computing components.',      '44 Session Rd, Baguio City',        '074-555-0108', 'active',    '2026-07-29 10:30:00'),
+  (9,  18, 'GPU Galaxy PH',         'Graphics cards and enthusiast gaming components.',   '9 Lacson St, Bacolod City',         '034-555-0109', 'active',    '2026-07-30 10:00:00'),
+  (10, 19, 'PowerTech Supply',      'Power and performance components for PC builders.',  '31 Magsaysay Ave, Cagayan de Oro',  '088-555-0110', 'active',    '2026-07-30 10:30:00'),
+  (11, 20, 'Apex Rig Builders',     'Enthusiast AM5/LGA1851 CPUs, motherboards, and cases.','77 Katipunan Ave, Quezon City',   '028-555-0111', 'active',    '2026-07-31 10:00:00'),
+  (12, 21, 'VoltEdge Hardware',     'High-wattage PSUs, DDR5 kits, and airflow chassis.', '14 Gorordo Ave, Cebu City',         '032-555-0112', 'active',    '2026-07-31 10:30:00'),
+  (13, 22, 'MetroTech Depot',       'Mainstream PC builds, NVMe storage, and peripherals.','52 Shaw Blvd, Mandaluyong',        '028-555-0113', 'active',    '2026-08-01 10:00:00'),
+  (14, 23, 'FrameRate Hub',         'High-refresh monitors, GPUs, and audio gear.',       '19 Quirino Hwy, Davao City',        '082-555-0114', 'active',    '2026-08-01 10:30:00'),
+  (15, 24, 'LegacyParts PH',        'Clearance and older-generation desktop parts.',      '88 Taft Ave, Manila',               '028-555-0115', 'suspended', '2026-08-01 11:00:00')
+ON DUPLICATE KEY UPDATE
+  store_name = VALUES(store_name),
+  store_description = VALUES(store_description),
+  business_address = VALUES(business_address),
+  contact_number = VALUES(contact_number),
+  account_status = VALUES(account_status);
 
--- Verification: expect 19 users, 20 role assignments, 10 vendors
 SELECT (SELECT COUNT(*) FROM Users)      AS users_count,
        (SELECT COUNT(*) FROM User_Roles) AS user_roles_count,
        (SELECT COUNT(*) FROM Vendors)    AS vendors_count;

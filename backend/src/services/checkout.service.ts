@@ -13,10 +13,15 @@ import { HttpError } from '../middleware/authentication.middleware';
 import type { CheckoutRequest, OrderSummaryDto } from '../types/dto.types';
 
 export async function checkout(userId: number, input: CheckoutRequest): Promise<OrderSummaryDto> {
+  const shippingAddress = input.shippingAddress.trim();
+  if (!shippingAddress) {
+    throw new HttpError(400, 'VALIDATION', 'Shipping address cannot be blank.');
+  }
+  const txnRef =
+    input.paymentMethod === 'cash_on_delivery' ? null : input.transactionReference?.trim() || null;
+
   const conn = await appPool.getConnection();
   try {
-    await conn.beginTransaction();
-
     const [cartRows] = await conn.query<RowDataPacket[]>(cartQueries.findActiveCart, [userId]);
     const cart = cartRows[0];
     if (!cart) throw new HttpError(400, 'EMPTY_CART', 'No active cart found for this user.');
@@ -24,25 +29,21 @@ export async function checkout(userId: number, input: CheckoutRequest): Promise<
     const [itemRows] = await conn.query<RowDataPacket[]>(cartQueries.cartItems, [cart.cart_id]);
     if (itemRows.length === 0) throw new HttpError(400, 'EMPTY_CART', 'Cart is empty.');
 
-    // sp_checkout_cart(cart_id, user_id, shipping_address, payment_method, transaction_reference, OUT order_id)
+    // sp_checkout_cart manages its own START TRANSACTION / COMMIT / ROLLBACK;
+    // execute on a single dedicated session connection so @pckal_order_id stays scoped.
+    await conn.query('SET @pckal_order_id = NULL');
     await conn.query(cartQueries.checkoutCall, [
       cart.cart_id,
       userId,
-      input.shippingAddress,
+      shippingAddress,
       input.paymentMethod,
-      input.transactionReference ?? null,
+      txnRef,
     ]);
     const [idRows] = await conn.query<RowDataPacket[]>(cartQueries.readOrderId);
     const orderId = Number(idRows[0]?.order_id);
     if (!orderId) throw new HttpError(500, 'CHECKOUT_FAILED', 'Checkout did not produce an order.');
 
-    await conn.commit();
-
-    const summary = await getOrderSummary(orderId);
-    return summary;
-  } catch (err) {
-    await conn.rollback().catch(() => undefined);
-    throw err;
+    return await getOrderSummary(orderId);
   } finally {
     conn.release();
   }
@@ -56,29 +57,28 @@ export async function getOrderSummary(orderId: number): Promise<OrderSummaryDto>
   const order = rows[0];
   if (!order) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
 
-  const [voRows] = await appPool.query<RowDataPacket[]>(
-    `SELECT vendor_order_id, vendor_order_status FROM Vendor_Orders WHERE order_id = ?`,
-    [orderId],
-  );
-  const ids = voRows.map((r) => Number(r.vendor_order_id));
+  const [voRows, totalRes] = await Promise.all([
+    appPool.query<RowDataPacket[]>(
+      `SELECT vendor_order_id, vendor_order_status FROM Vendor_Orders WHERE order_id = ?`,
+      [orderId],
+    ),
+    appPool.query<RowDataPacket[]>(ordersQueries.orderTotal, [orderId]),
+  ]);
+  const suborders = voRows[0];
+  const ids = suborders.map((r) => Number(r.vendor_order_id));
   let itemCount = 0;
-  let grandTotal = 0;
   if (ids.length > 0) {
     const [itemRows] = await appPool.query<RowDataPacket[]>(ordersQueries.itemsForVendorOrders, [ids]);
     itemCount = itemRows.length;
-    grandTotal = itemRows.reduce(
-      (s, r) => s + (Number(r.unit_price_before_discount) - Number(r.discount_applied_per_unit)) * Number(r.quantity),
-      0,
-    );
   }
-  grandTotal = Math.round(grandTotal * 100) / 100;
+  const grandTotal = Math.round(Number(totalRes[0][0]?.total ?? 0) * 100) / 100;
 
   return {
     orderId,
     status: String(order.order_status),
     overallStatus: deriveOverallStatus(
       String(order.order_status),
-      voRows.map((r) => String(r.vendor_order_status)),
+      suborders.map((r) => String(r.vendor_order_status)),
     ),
     itemCount,
     grandTotal,
@@ -90,10 +90,17 @@ export function deriveOverallStatus(orderStatus: string, vendorStatuses: string[
   if (orderStatus === 'cancelled') return 'cancelled';
   if (orderStatus === 'completed') return 'completed';
   if (vendorStatuses.length === 0) return 'pending';
-  const shipped = vendorStatuses.filter((s) => s === 'shipped').length;
-  const completed = vendorStatuses.filter((s) => s === 'completed').length;
-  const anyShipped = vendorStatuses.some((s) => s === 'shipped' || s === 'completed');
-  if (anyShipped && (shipped + completed) < vendorStatuses.length) return 'partially_shipped';
-  if (shipped + completed === vendorStatuses.length && shipped > 0) return 'shipped';
-  return orderStatus === 'processing' ? 'processing' : 'pending';
+
+  const active = vendorStatuses.filter((s) => s !== 'cancelled');
+  if (active.length === 0) return 'cancelled';
+
+  const completed = active.filter((s) => s === 'completed').length;
+  const shipped = active.filter((s) => s === 'shipped').length;
+  if (completed === active.length) return 'completed';
+
+  const anyShipped = shipped > 0 || completed > 0;
+  if (anyShipped && shipped + completed < active.length) return 'partially_shipped';
+  if (shipped + completed === active.length && shipped > 0) return 'shipped';
+  if (active.some((s) => s === 'processing') || orderStatus === 'processing') return 'processing';
+  return 'pending';
 }

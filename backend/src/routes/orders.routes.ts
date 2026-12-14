@@ -7,13 +7,13 @@
 
 import { Router } from 'express';
 import { getOrder, listOrders } from '../services/orders.service';
-import { authenticate, requireAuth } from '../middleware/authentication.middleware';
+import { authenticate, requireAuth, requireActiveRole } from '../middleware/authentication.middleware';
 import { validate } from '../middleware/validation.middleware';
 import { idParamSchema } from '../types/dto.types';
 
 export const ordersRouter = Router();
 
-ordersRouter.use(authenticate, requireAuth);
+ordersRouter.use(authenticate, requireAuth, requireActiveRole('customer'));
 
 ordersRouter.get('/', async (req, res, next) => {
   try {

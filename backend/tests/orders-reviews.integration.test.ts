@@ -161,4 +161,36 @@ describe('POST /api/order-items/:id/reviews', () => {
       .send({ productRating: 5 });
     expect([400, 409]).toContain(res.status);
   });
+
+  it('allows owner to PATCH /api/reviews/:id and blocks non-owners with 403', async () => {
+    const owner = await loginAs('paolo_r');
+    const other = await loginAs('maria_s');
+    const candidates = await unreviewedCompletedItems(7, 1);
+    expect(candidates.length).toBeGreaterThan(0);
+
+    const created = await (await api())
+      .post(`/api/order-items/${candidates[0]}/reviews`)
+      .set(auth(owner.token))
+      .send({ productRating: 4, sellerRating: 4, reviewText: 'Initial review' });
+    expect(created.status).toBe(201);
+
+    try {
+      const forbidden = await (await api())
+        .patch(`/api/reviews/${created.body.id}`)
+        .set(auth(other.token))
+        .send({ productRating: 1 });
+      expect(forbidden.status).toBe(403);
+
+      const updated = await (await api())
+        .patch(`/api/reviews/${created.body.id}`)
+        .set(auth(owner.token))
+        .send({ productRating: 5, reviewText: 'Updated review text' });
+      expect(updated.status).toBe(200);
+      expect(updated.body.productRating).toBe(5);
+      expect(updated.body.sellerRating).toBe(4);
+      expect(updated.body.comment).toBe('Updated review text');
+    } finally {
+      await deleteReview(created.body.id);
+    }
+  });
 });

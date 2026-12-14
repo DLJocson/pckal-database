@@ -69,6 +69,10 @@ export interface OfferDto {
     startDate: string;
     endDate: string;
   };
+  vendorRating?: {
+    average: number | null;
+    count: number;
+  };
 }
 
 export interface ProductDto extends ProductSpecDto {
@@ -233,6 +237,11 @@ export interface OrderItemDto {
 
 export interface VendorOrderDto {
   vendorOrderId: number;
+  orderId?: number;
+  orderDate?: string;
+  customerName?: string;
+  paymentStatus?: string | null;
+  paymentMethod?: string | null;
   vendorId: number;
   vendorName: string;
   status: string;
@@ -267,6 +276,12 @@ export interface OrderDto {
 
 export interface CreateReviewRequest {
   productRating: number;
+  sellerRating?: number | null;
+  reviewText?: string | null;
+}
+
+export interface UpdateReviewRequest {
+  productRating?: number;
   sellerRating?: number | null;
   reviewText?: string | null;
 }
@@ -317,6 +332,7 @@ export interface InventoryTransactionDto {
   vendorProductId: number;
   transactionType: string;
   quantityChange: number;
+  balanceAfter?: number;
   reason: string | null;
   transactionDate: string;
 }
@@ -333,6 +349,25 @@ export interface VendorPromotionDto {
   state: 'active' | 'upcoming' | 'expired';
 }
 
+export interface VendorMonthlySalesDto {
+  year: number;
+  month: number;
+  label: string;
+  completedSuborders: number;
+  unitsSold: number;
+  grossSales: number;
+  totalDiscounts: number;
+  netSales: number;
+}
+
+export interface VendorProductSalesDto {
+  productId: number;
+  productName: string;
+  brand: string;
+  unitsSold: number;
+  netSales: number;
+}
+
 export interface VendorSalesSummaryDto {
   vendorId: number;
   vendorName: string;
@@ -346,6 +381,8 @@ export interface VendorSalesSummaryDto {
   sellerRatingCount: number;
   lowStockCount: number;
   outOfStockCount: number;
+  monthlySales?: VendorMonthlySalesDto[];
+  salesByProduct?: VendorProductSalesDto[];
 }
 
 export interface ShipmentDto {
@@ -385,9 +422,11 @@ export interface AdminVendorDto {
   status: string;
   createdAt: string;
   listingCount: number;
+  avgSellerRating?: number | null;
+  sellerRatingCount?: number;
 }
 
-export interface AdminProductDto {
+export interface AdminProductDto extends ProductSpecDto {
   id: number;
   name: string;
   brand: string;
@@ -396,7 +435,6 @@ export interface AdminProductDto {
   description: string | null;
   categoryId: number;
   categoryName: string;
-  type: 'cpu' | 'gpu' | 'other';
   listingCount: number;
   createdAt: string;
 }
@@ -419,6 +457,9 @@ export interface AdminListingDto {
   brand: string;
   vendorSku: string;
   price: number;
+  effectivePrice?: number;
+  discountPerUnit?: number;
+  hasPromotion?: boolean;
   status: string;
   quantityOnHand: number;
   lowStockThreshold: number;

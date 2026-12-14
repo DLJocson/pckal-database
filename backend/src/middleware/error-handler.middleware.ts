@@ -44,15 +44,26 @@ export function errorHandlerMiddleware(
       return;
     }
 
-    // Duplicate key / unique violations.
-    if (errno === 1062 || sqlState === '23000') {
-      res.status(409).json({ error: { code: 'CONFLICT', message } });
+    // Foreign-key restrict / missing references (checked before generic 23000 — FK errors share that SQLSTATE).
+    // mysql2 surfaces these as errno 1216/1217; 1451/1452 are the server-side equivalents.
+    if (errno === 1451 || errno === 1452 || errno === 1216 || errno === 1217) {
+      res.status(409).json({
+        error: {
+          code: 'CONFLICT',
+          message:
+            errno === 1451 || errno === 1217
+              ? 'Operation blocked because this record is referenced by existing data.'
+              : 'Referenced parent record does not exist.',
+        },
+      });
       return;
     }
 
-    // Foreign-key restrict / missing references.
-    if (errno === 1451 || errno === 1452) {
-      res.status(409).json({ error: { code: 'CONFLICT', message } });
+    // Duplicate key / unique violations.
+    if (errno === 1062 || sqlState === '23000') {
+      res.status(409).json({
+        error: { code: 'CONFLICT', message: 'A record with the same unique value already exists.' },
+      });
       return;
     }
 
@@ -73,7 +84,8 @@ export function errorHandlerMiddleware(
     return;
   }
 
-  const message = err instanceof Error ? err.message : 'Internal server error';
+  const rawMessage = err instanceof Error ? err.message : 'Internal server error';
+  const message = process.env.NODE_ENV === 'production' ? 'Internal server error.' : rawMessage;
   if (process.env.NODE_ENV !== 'test') {
     console.error('[unhandled error]', err);
   }

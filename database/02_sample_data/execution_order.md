@@ -1,15 +1,17 @@
 # PCKAL Sample Data: Numbered Execution Package
 
+> **WARNING:** For **disposable development and test databases ONLY**. Never run sample-data scripts against production or user-data databases.
+
 **Target:** MySQL 8.0.16+  
 **Database:** `pckal_db`  
-**Total expected sample records:** 383 across 20 tables (on a clean database)
+**Total expected sample records:** 1,044 across 20 tables (idempotent — safe to re-run)
 
 ## Recommended approach: run one master file
 
 1. Create the database and all 20 tables using the finalized schema scripts.
-2. Install the finalized triggers, especially the promotion before-insert/update triggers and inventory transaction after-insert trigger, if they are part of the environment being tested.
+2. Install the finalized functions, procedures, triggers, and views from `database/04_programmability/`.
 3. Run `verification/00_check_schema_ready.sql`. It should show `OK` for all 20 tables and all 3 required triggers. If a table or trigger is `MISSING`, finish that setup first.
-4. Open and execute **the entire** `run_all/00_seed_all_sample_data.sql` file once.
+4. Confirm your target database is a disposable development/test `pckal_db` instance, then execute **the entire** `run_all/00_seed_all_sample_data.sql` file. All inserts are idempotent (`ON DUPLICATE KEY UPDATE` or `INSERT ... SELECT ... WHERE NOT EXISTS`) so re-running does not create duplicates or re-trigger stock mutations.
 5. Run `verification/01_verify_row_counts.sql` and `verification/02_verify_referential_integrity.sql`.
 
 The `run_all` script embeds all seven seed parts in the correct dependency order and ends with a row-count summary. It is the easiest option because the user does not have to select parts manually.
@@ -55,18 +57,18 @@ Run each complete file below in numeric order, waiting for success before starti
 
 | Table | Expected | Table | Expected |
 |---|---:|---|---:|
-| Roles | 3 | Categories | 10 |
-| Users | 19 | User_Roles | 20 |
-| Vendors | 10 | Products | 27 |
-| CPU_Specifications | 10 | GPU_Specifications | 10 |
-| Vendor_Products | 36 | Inventory | 36 |
-| Inventory_Transactions | 65 | Promotions | 10 |
-| Shopping_Carts | 10 | Cart_Items | 19 |
-| Orders | 13 | Vendor_Orders | 17 |
-| Order_Items | 25 | Payments | 13 |
-| Shipments | 16 | Reviews | 14 |
+| Roles | 3 | Categories | 14 |
+| Users | 48 | User_Roles | 51 |
+| Vendors | 15 | Products | 50 |
+| CPU_Specifications | 16 | GPU_Specifications | 16 |
+| Vendor_Products | 80 | Inventory | 80 |
+| Inventory_Transactions | 191 | Promotions | 42 |
+| Shopping_Carts | 26 | Cart_Items | 45 |
+| Orders | 45 | Vendor_Orders | 69 |
+| Order_Items | 92 | Payments | 45 |
+| Shipments | 68 | Reviews | 48 |
 
-The expected total is **383 rows**. `Roles` intentionally has three rows because the finalized schema defines only `customer`, `vendor`, and `administrator`. The 10-row guideline is met for all other tables.
+The expected total is **1,044 rows**. `Roles` intentionally has three rows because the finalized schema defines only `customer`, `vendor`, and `administrator`. All primary UI-facing collections are populated for pagination, filtering, comparison, and reporting.
 
 ## Troubleshooting rules
 

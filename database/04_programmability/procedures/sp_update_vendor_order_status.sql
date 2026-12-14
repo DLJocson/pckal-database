@@ -35,6 +35,7 @@ BEGIN
     DECLARE v_completed_suborders INT DEFAULT 0;
     DECLARE v_cancelled_suborders INT DEFAULT 0;
     DECLARE v_active_suborders INT DEFAULT 0;
+    DECLARE v_progressed_suborders INT DEFAULT 0;
     DECLARE v_shipped_carrier VARCHAR(50);
     DECLARE v_shipped_tracking VARCHAR(100);
 
@@ -84,6 +85,7 @@ BEGIN
     IF p_new_status <> v_current_status
        AND (
                v_current_status IN ('completed', 'cancelled')
+            OR (v_current_status = 'shipped' AND p_new_status = 'cancelled')
             OR (p_new_status <> 'cancelled' AND v_new_rank < v_current_rank)
            ) THEN
         SIGNAL SQLSTATE '45000'
@@ -161,11 +163,13 @@ BEGIN
     SELECT COUNT(*),
            SUM(CASE WHEN vendor_order_status = 'completed' THEN 1 ELSE 0 END),
            SUM(CASE WHEN vendor_order_status = 'cancelled' THEN 1 ELSE 0 END),
-           SUM(CASE WHEN vendor_order_status IN ('pending', 'processing', 'shipped') THEN 1 ELSE 0 END)
+           SUM(CASE WHEN vendor_order_status IN ('pending', 'processing', 'shipped') THEN 1 ELSE 0 END),
+           SUM(CASE WHEN vendor_order_status IN ('processing', 'shipped', 'completed') THEN 1 ELSE 0 END)
       INTO v_total_suborders,
            v_completed_suborders,
            v_cancelled_suborders,
-           v_active_suborders
+           v_active_suborders,
+           v_progressed_suborders
       FROM Vendor_Orders
      WHERE order_id = v_order_id;
 
@@ -174,6 +178,12 @@ BEGIN
            SET order_status = 'cancelled',
                completion_date = NULL
          WHERE order_id = v_order_id;
+
+        UPDATE Payments
+           SET payment_status = 'failed',
+               amount_paid = 0.00
+         WHERE order_id = v_order_id
+           AND payment_status = 'pending';
     ELSEIF v_total_suborders > 0
        AND v_active_suborders = 0
        AND v_completed_suborders > 0
@@ -188,7 +198,7 @@ BEGIN
                paid_at = COALESCE(paid_at, NOW())
          WHERE order_id = v_order_id
            AND payment_status = 'pending';
-    ELSEIF v_active_suborders > 0 OR v_completed_suborders > 0 THEN
+    ELSEIF v_progressed_suborders > 0 THEN
         UPDATE Orders
            SET order_status = 'processing'
          WHERE order_id = v_order_id

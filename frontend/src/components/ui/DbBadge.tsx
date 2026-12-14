@@ -35,12 +35,12 @@ export const DB_OBJECTS: Record<string, DbObject> = {
   vw_monthly_sales: V('vw_monthly_sales'),
   vw_vendor_sales_summary: V('vw_vendor_sales_summary'),
   // Procedures
-  sp_checkout_cart: P('sp_checkout_cart'),
-  sp_adjust_inventory: P('sp_adjust_inventory'),
-  sp_update_vendor_order_status: P('sp_update_vendor_order_status'),
+  sp_checkout_cart: P('sp_checkout_cart(...)'),
+  sp_adjust_inventory: P('sp_adjust_inventory(...)'),
+  sp_update_vendor_order_status: P('sp_update_vendor_order_status(...)'),
   // Functions
-  fn_calculate_order_total: F('fn_calculate_order_total'),
-  fn_calculate_promotional_price: F('fn_calculate_promotional_price'),
+  fn_calculate_order_total: F('fn_calculate_order_total()'),
+  fn_calculate_promotional_price: F('fn_calculate_promotional_price()'),
   // Triggers
   trg_inventory_transaction_after_insert: T('trg_inventory_transaction_after_insert'),
   trg_promotion_before_insert: T('trg_promotion_before_insert'),

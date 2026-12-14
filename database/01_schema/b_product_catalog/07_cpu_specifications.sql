@@ -27,6 +27,9 @@ CREATE TABLE CPU_Specifications (
     -- Thread count must be positive.
     CONSTRAINT chk_cpu_specifications_thread_count_positive
         CHECK (thread_count > 0),
+    -- Logical thread count must be at least physical core count.
+    CONSTRAINT chk_cpu_specifications_threads_ge_cores
+        CHECK (thread_count >= core_count),
     -- Base clock speed must be positive.
     CONSTRAINT chk_cpu_specifications_base_clock_positive
         CHECK (base_clock_ghz > 0),

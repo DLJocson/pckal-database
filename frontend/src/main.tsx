@@ -11,7 +11,6 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { DebugProvider } from './context/DebugContext';
 import { ThemeProvider } from './context/ThemeContext';
-import './theme/tokens.css';
 import './theme/global.css';
 
 createRoot(document.getElementById('root')!).render(

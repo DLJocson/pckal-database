@@ -16,6 +16,7 @@ SELECT
     p.product_name,
     p.brand,
     p.model_number,
+    p.variant,
     p.description AS product_description,
     c.category_id,
     c.category_name,

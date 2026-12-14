@@ -33,6 +33,9 @@ CREATE INDEX idx_vendor_products_product_status_price
 CREATE INDEX idx_vendor_products_status_price
     ON Vendor_Products (listing_status, price);
 
+CREATE INDEX idx_promotions_listing_dates
+    ON Promotions (vendor_product_id, start_date, end_date);
+
 SELECT TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME, NON_UNIQUE
 FROM INFORMATION_SCHEMA.STATISTICS
 WHERE TABLE_SCHEMA = DATABASE()
@@ -41,6 +44,7 @@ WHERE TABLE_SCHEMA = DATABASE()
       'Categories',
       'CPU_Specifications',
       'GPU_Specifications',
-      'Vendor_Products'
+      'Vendor_Products',
+      'Promotions'
   )
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;

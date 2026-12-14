@@ -93,6 +93,30 @@ describe('cart lifecycle', () => {
     // cleanup owner's item
     await (await api()).delete(`/api/cart/items/${itemId}`).set(h);
   });
+
+  it('rejects customer cart routes when activeRole is vendor', async () => {
+    const session = await loginAs('pixelforge_rina');
+    const res = await (await api()).get('/api/cart').set(auth(session.token));
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects updating a cart item whose listing became inactive', async () => {
+    const session = await loginAs('juan_dc');
+    const h = auth(session.token);
+    await emptyCart(session.token);
+    const added = await (await api()).post('/api/cart/items').set(h).send({ vendorProductId: VP_ID, quantity: 1 });
+    const itemId = added.body.groups[0].items[0].cartItemId;
+    const { adminPool } = await import('../src/config/database.config');
+    try {
+      await adminPool.query(`UPDATE Vendor_Products SET listing_status = 'inactive' WHERE vendor_product_id = ?`, [VP_ID]);
+      const res = await (await api()).patch(`/api/cart/items/${itemId}`).set(h).send({ quantity: 2 });
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('LISTING_UNAVAILABLE');
+    } finally {
+      await adminPool.query(`UPDATE Vendor_Products SET listing_status = 'active' WHERE vendor_product_id = ?`, [VP_ID]);
+      await emptyCart(session.token);
+    }
+  });
 });
 
 describe('POST /api/checkout', () => {
@@ -143,5 +167,39 @@ describe('POST /api/checkout', () => {
       paymentMethod: 'cash_on_delivery',
     });
     expect(res.status).toBe(401);
+  });
+
+  it('creates multi-vendor suborders atomically and normalizes COD transactionReference', async () => {
+    const session = await loginAs('maria_s');
+    const h = auth(session.token);
+    await emptyCart(session.token);
+    // vp 8 = vendor 2, vp 20 = vendor 3
+    await (await api()).post('/api/cart/items').set(h).send({ vendorProductId: 8, quantity: 1 });
+    await (await api()).post('/api/cart/items').set(h).send({ vendorProductId: 20, quantity: 1 });
+
+    const res = await (await api()).post('/api/checkout').set(h).send({
+      shippingAddress: '88 Osmena Blvd, Cebu City',
+      paymentMethod: 'cash_on_delivery',
+      transactionReference: 'SHOULD-BE-CLEARED',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.vendorCount).toBe(2);
+    expect(res.body.itemCount).toBe(2);
+
+    const detail = await (await api()).get(`/api/orders/${res.body.orderId}`).set(h);
+    expect(detail.status).toBe(200);
+    expect(detail.body.payment.reference).toBeNull();
+    expect(detail.body.vendorOrders.length).toBe(2);
+
+    // Clean up test order & restore inventory ledger cleanly
+    const { adminPool } = await import('../src/config/database.config');
+    const orderId = Number(res.body.orderId);
+    await adminPool.query(`DELETE s FROM Shipments s JOIN Vendor_Orders vo ON vo.vendor_order_id = s.vendor_order_id WHERE vo.order_id = ?`, [orderId]);
+    await adminPool.query(`DELETE oi FROM Order_Items oi JOIN Vendor_Orders vo ON vo.vendor_order_id = oi.vendor_order_id WHERE vo.order_id = ?`, [orderId]);
+    await adminPool.query(`DELETE FROM Vendor_Orders WHERE order_id = ?`, [orderId]);
+    await adminPool.query(`DELETE FROM Payments WHERE order_id = ?`, [orderId]);
+    await adminPool.query(`DELETE FROM Orders WHERE order_id = ?`, [orderId]);
+    await adminPool.query(`DELETE FROM Inventory_Transactions WHERE reason = ?`, [`Order #${orderId}`]);
+    await adminPool.query(`UPDATE Inventory i SET i.quantity_on_hand = COALESCE((SELECT SUM(t.quantity_change) FROM Inventory_Transactions t WHERE t.vendor_product_id = i.vendor_product_id), 0) WHERE i.vendor_product_id IN (8, 20)`);
   });
 });

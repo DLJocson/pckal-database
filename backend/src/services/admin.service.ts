@@ -6,6 +6,7 @@
 */
 
 import type { ResultSetHeader, RowDataPacket } from 'mysql2';
+import type { PoolConnection } from 'mysql2/promise';
 import { adminPool } from '../config/database.config';
 import { adminQueries } from '../queries/admin.queries';
 import {
@@ -29,6 +30,7 @@ import type {
 } from '../types/dto.types';
 import type { z } from 'zod';
 import type {
+  adminListingCreateSchema,
   adminUserPatchSchema,
   adminUserSchema,
   adminVendorPatchSchema,
@@ -50,6 +52,7 @@ type CategoryInput = z.infer<typeof categorySchema>;
 type CategoryPatch = z.infer<typeof categoryPatchSchema>;
 type ProductInput = z.infer<typeof productSchema>;
 type ProductPatch = z.infer<typeof productPatchSchema>;
+type AdminListingCreate = z.infer<typeof adminListingCreateSchema>;
 type ListingPatch = z.infer<typeof listingPatchSchema>;
 
 // ---------- Users ----------
@@ -65,54 +68,164 @@ export async function getUser(id: number): Promise<AdminUserDto> {
   return mapAdminUser(rows[0]);
 }
 
-async function syncRoles(userId: number, roles: string[]) {
-  await adminPool.query(adminQueries.clearUserRoles, [userId]);
-  for (const roleName of roles) {
-    const [r] = await adminPool.query<RowDataPacket[]>(`SELECT role_id FROM Roles WHERE role_name = ?`, [roleName]);
+async function syncRoles(conn: PoolConnection, userId: number, roles: string[]) {
+  const uniqueRoles = [...new Set(roles)];
+  await conn.query(adminQueries.clearUserRoles, [userId]);
+  for (const roleName of uniqueRoles) {
+    const [r] = await conn.query<RowDataPacket[]>(`SELECT role_id FROM Roles WHERE role_name = ?`, [roleName]);
     if (r[0]) {
-      await adminPool.query(adminQueries.addUserRole, [userId, Number(r[0].role_id)]);
+      await conn.query(adminQueries.addUserRole, [userId, Number(r[0].role_id)]);
     }
   }
 }
 
-export async function createUser(input: AdminUserInput): Promise<AdminUserDto> {
-  const passwordHash = await hashPassword(input.password);
-  const [result] = await adminPool.query<ResultSetHeader>(adminQueries.insertUser, [
-    input.username,
-    input.email,
-    passwordHash,
-    input.fullName,
-    input.phone ?? null,
-    input.address ?? null,
-    input.status ?? 'active',
-  ]);
-  await syncRoles(result.insertId, input.roles);
-  return getUser(result.insertId);
+async function countOtherActiveAdminsForUpdate(conn: PoolConnection, excludeUserId: number): Promise<number> {
+  const [rows] = await conn.query<RowDataPacket[]>(
+    `SELECT u.user_id
+       FROM Users u
+       JOIN User_Roles ur ON ur.user_id = u.user_id
+       JOIN Roles r ON r.role_id = ur.role_id
+      WHERE u.account_status = 'active'
+        AND r.role_name = 'administrator'
+        AND u.user_id <> ?
+      FOR UPDATE`,
+    [excludeUserId],
+  );
+  return rows.length;
 }
 
-export async function updateUser(id: number, input: AdminUserPatch): Promise<AdminUserDto> {
-  const [rows] = await adminPool.query<AdminUserRow[]>(adminQueries.userById, [id]);
-  if (!rows[0]) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+export async function createUser(input: AdminUserInput): Promise<AdminUserDto> {
+  const passwordHash = await hashPassword(input.password);
+  const conn = await adminPool.getConnection();
+  let userId: number;
+  try {
+    await conn.beginTransaction();
+    const [result] = await conn.query<ResultSetHeader>(adminQueries.insertUser, [
+      input.username,
+      input.email,
+      passwordHash,
+      input.fullName,
+      input.phone ?? null,
+      input.address ?? null,
+      input.status ?? 'active',
+    ]);
+    userId = result.insertId;
+    await syncRoles(conn, userId, input.roles);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
+  }
+  return getUser(userId);
+}
 
-  let passwordHash: string | null = null;
-  if (input.password) passwordHash = await hashPassword(input.password);
+export async function updateUser(id: number, input: AdminUserPatch, actingAdminId?: number): Promise<AdminUserDto> {
+  const conn = await adminPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query<AdminUserRow[]>(
+      `SELECT u.user_id, u.account_status,
+              GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_name SEPARATOR ',') AS roles
+         FROM Users u
+         LEFT JOIN User_Roles ur ON ur.user_id = u.user_id
+         LEFT JOIN Roles r ON r.role_id = ur.role_id
+        WHERE u.user_id = ?
+        GROUP BY u.user_id
+        FOR UPDATE`,
+      [id],
+    );
+    const existing = rows[0];
+    if (!existing) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
 
-  await adminPool.query(adminQueries.updateUser, [
-    input.email ?? null,
-    input.fullName ?? null,
-    input.phone ?? null,
-    input.address ?? null,
-    input.status ?? null,
-    passwordHash,
-    id,
-  ]);
-  if (input.roles) await syncRoles(id, input.roles);
+    const currentRoles = existing.roles ? String(existing.roles).split(',') : [];
+    const nextRoles = input.roles ? [...new Set(input.roles)] : currentRoles;
+    const nextStatus = input.status ?? existing.account_status;
+
+    if (actingAdminId !== undefined && id === actingAdminId) {
+      if (input.status !== undefined && input.status !== 'active') {
+        throw new HttpError(400, 'SELF_ACTION_FORBIDDEN', 'You cannot suspend or deactivate your own active administrator account.');
+      }
+      if (input.roles !== undefined && !nextRoles.includes('administrator')) {
+        throw new HttpError(400, 'SELF_ACTION_FORBIDDEN', 'You cannot remove your own administrator role while signed in.');
+      }
+    }
+
+    const wasActiveAdmin = existing.account_status === 'active' && currentRoles.includes('administrator');
+    const willBeActiveAdmin = nextStatus === 'active' && nextRoles.includes('administrator');
+    if (wasActiveAdmin && !willBeActiveAdmin) {
+      const otherAdmins = await countOtherActiveAdminsForUpdate(conn, id);
+      if (otherAdmins === 0) {
+        throw new HttpError(400, 'LAST_ADMIN_PROTECTED', 'Cannot remove or deactivate the sole remaining active administrator.');
+      }
+    }
+
+    let passwordHash: string | null = null;
+    if (input.password) passwordHash = await hashPassword(input.password);
+
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (input.email !== undefined) { sets.push('email = ?'); params.push(input.email); }
+    if (input.fullName !== undefined) { sets.push('full_name = ?'); params.push(input.fullName); }
+    if (input.phone !== undefined) { sets.push('phone_number = ?'); params.push(input.phone); }
+    if (input.address !== undefined) { sets.push('default_shipping_address = ?'); params.push(input.address); }
+    if (input.status !== undefined) { sets.push('account_status = ?'); params.push(input.status); }
+    if (passwordHash) { sets.push('password_hash = ?'); params.push(passwordHash); }
+
+    if (sets.length > 0) {
+      params.push(id);
+      await conn.query(`UPDATE Users SET ${sets.join(', ')} WHERE user_id = ?`, params);
+    }
+    if (input.roles) {
+      await syncRoles(conn, id, nextRoles);
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
+  }
   return getUser(id);
 }
 
-export async function deleteUser(id: number): Promise<void> {
-  const [result] = await adminPool.query<ResultSetHeader>(adminQueries.deleteUser, [id]);
-  if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+export async function deleteUser(id: number, actingAdminId?: number): Promise<void> {
+  if (actingAdminId !== undefined && id === actingAdminId) {
+    throw new HttpError(400, 'SELF_ACTION_FORBIDDEN', 'You cannot delete your own active administrator account.');
+  }
+  const conn = await adminPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query<AdminUserRow[]>(
+      `SELECT u.user_id, u.account_status,
+              GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_name SEPARATOR ',') AS roles
+         FROM Users u
+         LEFT JOIN User_Roles ur ON ur.user_id = u.user_id
+         LEFT JOIN Roles r ON r.role_id = ur.role_id
+        WHERE u.user_id = ?
+        GROUP BY u.user_id
+        FOR UPDATE`,
+      [id],
+    );
+    const existing = rows[0];
+    if (!existing) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+    const roles = existing.roles ? String(existing.roles).split(',') : [];
+    if (existing.account_status === 'active' && roles.includes('administrator')) {
+      const otherAdmins = await countOtherActiveAdminsForUpdate(conn, id);
+      if (otherAdmins === 0) {
+        throw new HttpError(400, 'LAST_ADMIN_PROTECTED', 'Cannot delete the sole remaining active administrator.');
+      }
+    }
+    const [result] = await conn.query<ResultSetHeader>(adminQueries.deleteUser, [id]);
+    if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'User not found.');
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
+  }
 }
 
 // ---------- Vendors ----------
@@ -141,15 +254,21 @@ export async function createVendor(input: AdminVendorInput): Promise<AdminVendor
 }
 
 export async function updateVendor(id: number, input: AdminVendorPatch): Promise<AdminVendorDto> {
-  const [result] = await adminPool.query<ResultSetHeader>(adminQueries.updateVendor, [
-    input.storeName ?? null,
-    input.description ?? null,
-    input.address ?? null,
-    input.phone ?? null,
-    input.status ?? null,
-    id,
-  ]);
-  if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Vendor not found.');
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (input.storeName !== undefined) { sets.push('store_name = ?'); params.push(input.storeName); }
+  if (input.description !== undefined) { sets.push('store_description = ?'); params.push(input.description); }
+  if (input.address !== undefined) { sets.push('business_address = ?'); params.push(input.address); }
+  if (input.phone !== undefined) { sets.push('contact_number = ?'); params.push(input.phone); }
+  if (input.status !== undefined) { sets.push('account_status = ?'); params.push(input.status); }
+  if (sets.length > 0) {
+    params.push(id);
+    const [result] = await adminPool.query<ResultSetHeader>(
+      `UPDATE Vendors SET ${sets.join(', ')} WHERE vendor_id = ?`,
+      params,
+    );
+    if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Vendor not found.');
+  }
   return getVendor(id);
 }
 
@@ -189,13 +308,21 @@ export async function createCategory(input: CategoryInput): Promise<AdminCategor
 
 export async function updateCategory(id: number, input: CategoryPatch): Promise<AdminCategoryDto> {
   await assertNoCycle(id, input.parentId);
-  const [result] = await adminPool.query<ResultSetHeader>(adminQueries.updateCategory, [
-    input.name ?? null,
-    input.parentId ?? null,
-    input.description ?? null,
-    id,
-  ]);
-  if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Category not found.');
+  const [existingRows] = await adminPool.query<AdminCategoryRow[]>(adminQueries.categoryById, [id]);
+  if (!existingRows[0]) throw new HttpError(404, 'NOT_FOUND', 'Category not found.');
+
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  if (input.name !== undefined) { sets.push('category_name = ?'); params.push(input.name); }
+  if (input.parentId !== undefined) { sets.push('parent_category_id = ?'); params.push(input.parentId); }
+  if (input.description !== undefined) { sets.push('description = ?'); params.push(input.description); }
+  if (sets.length > 0) {
+    params.push(id);
+    await adminPool.query<ResultSetHeader>(
+      `UPDATE Categories SET ${sets.join(', ')} WHERE category_id = ?`,
+      params,
+    );
+  }
   const [rows] = await adminPool.query<AdminCategoryRow[]>(adminQueries.listCategories);
   const row = rows.find((r) => r.category_id === id);
   return mapAdminCategory(row ?? ({} as AdminCategoryRow));
@@ -266,17 +393,25 @@ export async function updateProduct(id: number, input: ProductPatch): Promise<Ad
   const conn = await adminPool.getConnection();
   try {
     await conn.beginTransaction();
-    const [result] = await conn.query<ResultSetHeader>(adminQueries.updateProduct, [
-      input.categoryId ?? null,
-      input.name ?? null,
-      input.brand ?? null,
-      input.modelNumber ?? null,
-      input.variant ?? null,
-      input.description ?? null,
-      id,
-    ]);
-    if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
+    const [existingRows] = await conn.query<AdminProductRow[]>(adminQueries.productById, [id]);
+    if (!existingRows[0]) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
 
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (input.categoryId !== undefined) { sets.push('category_id = ?'); params.push(input.categoryId); }
+    if (input.name !== undefined) { sets.push('product_name = ?'); params.push(input.name); }
+    if (input.brand !== undefined) { sets.push('brand = ?'); params.push(input.brand); }
+    if (input.modelNumber !== undefined) { sets.push('model_number = ?'); params.push(input.modelNumber); }
+    if (input.variant !== undefined) { sets.push('variant = ?'); params.push(input.variant); }
+    if (input.description !== undefined) { sets.push('description = ?'); params.push(input.description); }
+
+    if (sets.length > 0) {
+      params.push(id);
+      await conn.query<ResultSetHeader>(`UPDATE Products SET ${sets.join(', ')} WHERE product_id = ?`, params);
+    }
+
+    // Only touch CPU/GPU subtype tables when `type` is explicitly provided
+    // (or an explicit spec object is supplied); omitting `type` preserves existing specs.
     if (input.type === 'cpu') {
       if (input.cpu) {
         await conn.query(adminQueries.upsertCpuSpec, [
@@ -302,9 +437,28 @@ export async function updateProduct(id: number, input: ProductPatch): Promise<Ad
         ]);
       }
       await conn.query(adminQueries.deleteCpuSpec, [id]);
-    } else {
+    } else if (input.type === 'other') {
       await conn.query(adminQueries.deleteCpuSpec, [id]);
       await conn.query(adminQueries.deleteGpuSpec, [id]);
+    } else if (input.cpu) {
+      await conn.query(adminQueries.upsertCpuSpec, [
+        id,
+        input.cpu.socketType,
+        input.cpu.coreCount,
+        input.cpu.threadCount,
+        input.cpu.baseClockGhz,
+        input.cpu.boostClockGhz ?? null,
+        input.cpu.tdpWatts,
+      ]);
+    } else if (input.gpu) {
+      await conn.query(adminQueries.upsertGpuSpec, [
+        id,
+        input.gpu.chipset,
+        input.gpu.vramCapacityGb,
+        input.gpu.memoryType,
+        input.gpu.interface,
+        input.gpu.tdpWatts ?? null,
+      ]);
     }
     await conn.commit();
   } catch (err) {
@@ -328,16 +482,93 @@ export async function listListings(): Promise<AdminListingDto[]> {
   return rows.map(mapAdminListing);
 }
 
-export async function updateListing(vendorProductId: number, input: ListingPatch): Promise<AdminListingDto> {
-  const [result] = await adminPool.query<ResultSetHeader>(adminQueries.updateAdminListing, [
-    input.vendorSku ?? null,
-    input.price ?? null,
-    input.status ?? null,
-    vendorProductId,
-  ]);
-  if (result.affectedRows === 0) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
+export async function createListing(input: AdminListingCreate): Promise<AdminListingDto> {
+  const conn = await adminPool.getConnection();
+  let vendorProductId: number;
+  const initialQty = input.quantityOnHand ?? 0;
+  try {
+    await conn.beginTransaction();
+    const [result] = await conn.query<ResultSetHeader>(
+      `INSERT INTO Vendor_Products (vendor_id, product_id, seller_sku, price, listing_status)
+       VALUES (?, ?, ?, ?, ?)`,
+      [input.vendorId, input.productId, input.vendorSku, input.price, input.status ?? 'active'],
+    );
+    vendorProductId = result.insertId;
+    await conn.query(
+      `INSERT INTO Inventory (vendor_product_id, quantity_on_hand, low_stock_threshold)
+       VALUES (?, 0, ?)`,
+      [vendorProductId, input.lowStockThreshold ?? 5],
+    );
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  if (initialQty > 0) {
+    await adminPool.query(`CALL sp_adjust_inventory(?, 'restock', ?, 'Initial stock (admin)')`, [
+      vendorProductId,
+      initialQty,
+    ]);
+  }
   const [rows] = await adminPool.query<AdminListingRow[]>(adminQueries.listingById, [vendorProductId]);
-  return mapAdminListing(rows[0] as AdminListingRow);
+  return mapAdminListing(rows[0]);
+}
+
+export async function updateListing(vendorProductId: number, input: ListingPatch): Promise<AdminListingDto> {
+  const conn = await adminPool.getConnection();
+  let stockDelta = 0;
+  try {
+    await conn.beginTransaction();
+    const [existingRows] = await conn.query<RowDataPacket[]>(
+      `SELECT vendor_product_id FROM Vendor_Products WHERE vendor_product_id = ? FOR UPDATE`,
+      [vendorProductId],
+    );
+    if (!existingRows[0]) throw new HttpError(404, 'NOT_FOUND', 'Listing not found.');
+
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (input.productId !== undefined) { sets.push('product_id = ?'); params.push(input.productId); }
+    if (input.vendorSku !== undefined) { sets.push('seller_sku = ?'); params.push(input.vendorSku); }
+    if (input.price !== undefined) { sets.push('price = ?'); params.push(input.price); }
+    if (input.status !== undefined) { sets.push('listing_status = ?'); params.push(input.status); }
+    if (sets.length > 0) {
+      params.push(vendorProductId);
+      await conn.query(`UPDATE Vendor_Products SET ${sets.join(', ')} WHERE vendor_product_id = ?`, params);
+    }
+
+    if (input.lowStockThreshold !== undefined) {
+      await conn.query(
+        `UPDATE Inventory SET low_stock_threshold = ? WHERE vendor_product_id = ?`,
+        [input.lowStockThreshold, vendorProductId],
+      );
+    }
+    if (input.quantityOnHand !== undefined) {
+      const [invRows] = await conn.query<RowDataPacket[]>(
+        `SELECT quantity_on_hand FROM Inventory WHERE vendor_product_id = ? FOR UPDATE`,
+        [vendorProductId],
+      );
+      const currentQty = Number(invRows[0]?.quantity_on_hand ?? 0);
+      stockDelta = input.quantityOnHand - currentQty;
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback().catch(() => undefined);
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  if (stockDelta !== 0) {
+    await adminPool.query(`CALL sp_adjust_inventory(?, 'adjustment', ?, 'Admin listing stock update')`, [
+      vendorProductId,
+      stockDelta,
+    ]);
+  }
+  const [rows] = await adminPool.query<AdminListingRow[]>(adminQueries.listingById, [vendorProductId]);
+  return mapAdminListing(rows[0]);
 }
 
 export async function deleteListing(vendorProductId: number): Promise<void> {

@@ -86,6 +86,10 @@ export interface OfferDto {
     startDate: string;
     endDate: string;
   };
+  vendorRating?: {
+    average: number | null;
+    count: number;
+  };
 }
 
 export interface PromotionDto {
@@ -214,6 +218,11 @@ export interface OrderItemDto {
 
 export interface VendorOrderDto {
   vendorOrderId: number;
+  orderId?: number;
+  orderDate?: string;
+  customerName?: string;
+  paymentStatus?: string | null;
+  paymentMethod?: string | null;
   vendorId: number;
   vendorName: string;
   status: string;
@@ -252,6 +261,12 @@ export interface CreateReviewRequest {
   reviewText?: string | null;
 }
 
+export interface UpdateReviewRequest {
+  productRating?: number;
+  sellerRating?: number | null;
+  reviewText?: string | null;
+}
+
 // ---------- Vendor ----------
 
 export interface VendorProfileDto {
@@ -286,6 +301,7 @@ export interface InventoryTransactionDto {
   vendorProductId: number;
   transactionType: string;
   quantityChange: number;
+  balanceAfter?: number;
   reason: string | null;
   transactionDate: string;
 }
@@ -302,6 +318,25 @@ export interface VendorPromotionDto {
   state: 'active' | 'upcoming' | 'expired';
 }
 
+export interface VendorMonthlySalesDto {
+  year: number;
+  month: number;
+  label: string;
+  completedSuborders: number;
+  unitsSold: number;
+  grossSales: number;
+  totalDiscounts: number;
+  netSales: number;
+}
+
+export interface VendorProductSalesDto {
+  productId: number;
+  productName: string;
+  brand: string;
+  unitsSold: number;
+  netSales: number;
+}
+
 export interface VendorSalesSummaryDto {
   vendorId: number;
   vendorName: string;
@@ -315,6 +350,8 @@ export interface VendorSalesSummaryDto {
   sellerRatingCount: number;
   lowStockCount: number;
   outOfStockCount: number;
+  monthlySales?: VendorMonthlySalesDto[];
+  salesByProduct?: VendorProductSalesDto[];
 }
 
 // ---------- Admin ----------
@@ -346,9 +383,11 @@ export interface AdminVendorDto {
   status: string;
   createdAt: string;
   listingCount: number;
+  avgSellerRating?: number | null;
+  sellerRatingCount?: number;
 }
 
-export interface AdminProductDto {
+export interface AdminProductDto extends ProductSpecDto {
   id: number;
   name: string;
   brand: string;
@@ -357,7 +396,6 @@ export interface AdminProductDto {
   description: string | null;
   categoryId: number;
   categoryName: string;
-  type: 'cpu' | 'gpu' | 'other';
   listingCount: number;
   createdAt: string;
 }
@@ -380,6 +418,9 @@ export interface AdminListingDto {
   brand: string;
   vendorSku: string;
   price: number;
+  effectivePrice?: number;
+  discountPerUnit?: number;
+  hasPromotion?: boolean;
   status: string;
   quantityOnHand: number;
   lowStockThreshold: number;
@@ -426,17 +467,25 @@ export const updateProfileSchema = z.object({
   newPassword: z.string().min(8).max(100).optional(),
 });
 
-export const productQuerySchema = z.object({
-  q: z.string().max(150).optional(),
-  categoryId: z.coerce.number().int().positive().optional(),
-  type: z.enum(['cpu', 'gpu', 'other']).optional(),
-  brand: z.string().max(50).optional(),
-  minPrice: z.coerce.number().min(0).optional(),
-  maxPrice: z.coerce.number().min(0).optional(),
-  inStock: z.enum(['true', 'false']).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
-});
+export const productQuerySchema = z
+  .object({
+    q: z.string().max(150).optional(),
+    categoryId: z.coerce.number().int().positive().optional(),
+    type: z.enum(['cpu', 'gpu', 'other']).optional(),
+    brand: z.string().max(50).optional(),
+    minPrice: z.coerce.number().min(0).optional(),
+    maxPrice: z.coerce.number().min(0).optional(),
+    inStock: z.enum(['true', 'false']).optional(),
+    socketType: z.string().max(30).optional(),
+    minCores: z.coerce.number().int().positive().optional(),
+    minVramGb: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .refine(
+    (d) => d.minPrice === undefined || d.maxPrice === undefined || d.minPrice <= d.maxPrice,
+    { message: 'minPrice must be less than or equal to maxPrice', path: ['minPrice'] },
+  );
 
 export const compareQuerySchema = z.object({
   ids: z.string().min(1), // comma-separated product ids
@@ -463,6 +512,17 @@ export const createReviewSchema = z.object({
   reviewText: z.string().max(5000).nullable().optional(),
 });
 
+export const updateReviewSchema = z
+  .object({
+    productRating: z.number().int().min(1).max(5).optional(),
+    sellerRating: z.number().int().min(1).max(5).nullable().optional(),
+    reviewText: z.string().max(5000).nullable().optional(),
+  })
+  .refine(
+    (d) => d.productRating !== undefined || d.sellerRating !== undefined || d.reviewText !== undefined,
+    { message: 'At least one review field must be provided.' },
+  );
+
 export const vendorProfileSchema = z.object({
   storeName: z.string().min(1).max(100).optional(),
   description: z.string().max(10000).nullable().optional(),
@@ -480,6 +540,10 @@ export const listingSchema = z.object({
 });
 
 export const listingPatchSchema = listingSchema.partial();
+
+export const adminListingCreateSchema = listingSchema.extend({
+  vendorId: z.number().int().positive(),
+});
 
 export const inventoryAdjustSchema = z.object({
   transactionType: z.enum(['restock', 'adjustment', 'return']),
@@ -499,7 +563,7 @@ export const shipmentPatchSchema = z.object({
   status: z.enum(['pending', 'packed', 'shipped', 'delivered', 'returned', 'cancelled']).optional(),
 });
 
-export const promotionSchema = z.object({
+const promotionBaseSchema = z.object({
   vendorProductId: z.number().int().positive(),
   type: z.enum(['fixed_amount', 'percentage']),
   value: z.number().positive(),
@@ -507,16 +571,44 @@ export const promotionSchema = z.object({
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 });
 
-export const promotionPatchSchema = promotionSchema.partial();
+export const promotionSchema = promotionBaseSchema
+  .refine((d) => d.endDate >= d.startDate, {
+    message: 'endDate must be on or after startDate',
+    path: ['endDate'],
+  })
+  .refine((d) => d.type !== 'percentage' || d.value <= 100, {
+    message: 'Percentage discount cannot exceed 100%',
+    path: ['value'],
+  });
 
-const cpuSpecSchema = z.object({
-  socketType: z.string().min(1).max(30),
-  coreCount: z.number().int().positive(),
-  threadCount: z.number().int().positive(),
-  baseClockGhz: z.number().positive(),
-  boostClockGhz: z.number().positive().nullable().optional(),
-  tdpWatts: z.number().int().min(0),
-});
+export const promotionPatchSchema = promotionBaseSchema
+  .partial()
+  .refine((d) => !d.startDate || !d.endDate || d.endDate >= d.startDate, {
+    message: 'endDate must be on or after startDate',
+    path: ['endDate'],
+  })
+  .refine((d) => d.type !== 'percentage' || d.value === undefined || d.value <= 100, {
+    message: 'Percentage discount cannot exceed 100%',
+    path: ['value'],
+  });
+
+const cpuSpecSchema = z
+  .object({
+    socketType: z.string().min(1).max(30),
+    coreCount: z.number().int().positive(),
+    threadCount: z.number().int().positive(),
+    baseClockGhz: z.number().positive(),
+    boostClockGhz: z.number().positive().nullable().optional(),
+    tdpWatts: z.number().int().min(0),
+  })
+  .refine((d) => d.threadCount >= d.coreCount, {
+    message: 'threadCount must be greater than or equal to coreCount',
+    path: ['threadCount'],
+  })
+  .refine((d) => d.boostClockGhz == null || d.boostClockGhz >= d.baseClockGhz, {
+    message: 'boostClockGhz must be greater than or equal to baseClockGhz',
+    path: ['boostClockGhz'],
+  });
 
 const gpuSpecSchema = z.object({
   chipset: z.string().min(1).max(50),
@@ -526,7 +618,7 @@ const gpuSpecSchema = z.object({
   tdpWatts: z.number().int().min(0).nullable().optional(),
 });
 
-export const productSchema = z.object({
+const productBaseSchema = z.object({
   name: z.string().min(1).max(150),
   brand: z.string().min(1).max(50),
   modelNumber: z.string().max(50).nullable().optional(),
@@ -538,7 +630,11 @@ export const productSchema = z.object({
   gpu: gpuSpecSchema.optional(),
 });
 
-export const productPatchSchema = productSchema.partial();
+export const productSchema = productBaseSchema;
+
+export const productPatchSchema = productBaseSchema.partial().extend({
+  type: z.enum(['cpu', 'gpu', 'other']).optional(),
+});
 
 export const categorySchema = z.object({
   name: z.string().min(1).max(50),

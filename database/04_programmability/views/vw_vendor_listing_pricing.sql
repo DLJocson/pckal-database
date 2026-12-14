@@ -28,21 +28,23 @@ SELECT
     promo.discount_value,
     promo.start_date AS promo_start_date,
     promo.end_date AS promo_end_date,
-    ROUND(
-        vp.price - COALESCE(
-            fn_calculate_promotional_price(vp.vendor_product_id, CURDATE()),
-            vp.price
-        ),
-        2
-    ) AS discount_per_unit,
-    COALESCE(
-        fn_calculate_promotional_price(vp.vendor_product_id, CURDATE()),
-        vp.price
-    ) AS effective_price
+    ROUND(vp.price - pricing.effective_price, 2) AS discount_per_unit,
+    pricing.effective_price
 FROM Vendor_Products vp
 JOIN Products p ON p.product_id = vp.product_id
 JOIN Vendors v ON v.vendor_id = vp.vendor_id
 LEFT JOIN Inventory inv ON inv.vendor_product_id = vp.vendor_product_id
 LEFT JOIN Promotions promo
        ON promo.vendor_product_id = vp.vendor_product_id
-      AND CURDATE() BETWEEN promo.start_date AND promo.end_date;
+      AND CURDATE() BETWEEN promo.start_date AND promo.end_date
+      AND vp.listing_status = 'active'
+      AND v.account_status = 'active'
+JOIN (
+    SELECT
+        vp2.vendor_product_id,
+        COALESCE(
+            fn_calculate_promotional_price(vp2.vendor_product_id, CURDATE()),
+            vp2.price
+        ) AS effective_price
+    FROM Vendor_Products vp2
+) pricing ON pricing.vendor_product_id = vp.vendor_product_id;

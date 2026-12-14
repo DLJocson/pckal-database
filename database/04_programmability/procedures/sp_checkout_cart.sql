@@ -36,6 +36,7 @@ BEGIN
     DECLARE v_order_total DECIMAL(12,2) DEFAULT 0.00;
     DECLARE v_payment_status ENUM('pending', 'succeeded', 'failed');
     DECLARE v_paid_at DATETIME;
+    DECLARE v_txn_ref VARCHAR(100);
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -89,9 +90,8 @@ BEGIN
             SET MESSAGE_TEXT = 'Checkout failed: shopping cart is empty.';
     END IF;
 
-    -- Lock the current inventory rows for listings in this cart.
-    -- INSERT ... SELECT ... FOR UPDATE is a locking read, so it sees the
-    -- latest committed quantities instead of this transaction's snapshot.
+    -- Lock the current inventory and listing rows in deterministic
+    -- vendor_product_id order to prevent deadlocks and stale snapshots.
     DROP TEMPORARY TABLE IF EXISTS tmp_checkout_inventory;
     CREATE TEMPORARY TABLE tmp_checkout_inventory (
         vendor_product_id INT PRIMARY KEY,
@@ -101,11 +101,13 @@ BEGIN
     INSERT INTO tmp_checkout_inventory (vendor_product_id, quantity_on_hand)
     SELECT inv.vendor_product_id, inv.quantity_on_hand
       FROM Inventory inv
+      JOIN Vendor_Products vp ON vp.vendor_product_id = inv.vendor_product_id
      WHERE inv.vendor_product_id IN (
                SELECT ci.vendor_product_id
                  FROM Cart_Items ci
                 WHERE ci.cart_id = p_cart_id
            )
+     ORDER BY inv.vendor_product_id ASC
      FOR UPDATE;
 
     -- Every cart item must have an inventory record before any order rows
@@ -193,14 +195,22 @@ BEGIN
      WHERE order_id = p_order_id;
 
     -- Compute net order total from Order_Items
-    SELECT COALESCE(
-               SUM((unit_price_before_discount - discount_applied_per_unit) * quantity),
-               0.00
+    SELECT ROUND(
+               COALESCE(
+                   SUM((unit_price_before_discount - discount_applied_per_unit) * quantity),
+                   0.00
+               ),
+               2
            )
       INTO v_order_total
       FROM Order_Items oi
       JOIN Vendor_Orders vo ON vo.vendor_order_id = oi.vendor_order_id
      WHERE vo.order_id = p_order_id;
+
+    SET v_txn_ref = CASE
+        WHEN p_payment_method = 'cash_on_delivery' THEN NULL
+        ELSE NULLIF(TRIM(COALESCE(p_transaction_reference, '')), '')
+    END;
 
     IF p_payment_method = 'cash_on_delivery' THEN
         SET v_payment_status = 'pending';
@@ -221,13 +231,14 @@ BEGIN
     VALUES (
         p_order_id,
         p_payment_method,
-        p_transaction_reference,
+        v_txn_ref,
         v_order_total,
         v_payment_status,
         v_paid_at
     );
 
-    -- Record stock deductions (trigger updates Inventory.quantity_on_hand)
+    -- Record stock deductions in deterministic vendor_product_id order
+    -- (trigger updates Inventory.quantity_on_hand)
     INSERT INTO Inventory_Transactions (
         vendor_product_id,
         transaction_type,
@@ -242,7 +253,8 @@ BEGIN
         CONCAT('Order #', p_order_id),
         NOW()
       FROM Cart_Items ci
-     WHERE ci.cart_id = p_cart_id;
+     WHERE ci.cart_id = p_cart_id
+     ORDER BY ci.vendor_product_id ASC;
 
     -- Mark shopping cart as checked_out
     UPDATE Shopping_Carts

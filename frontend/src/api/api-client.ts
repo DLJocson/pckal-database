@@ -66,6 +66,10 @@ export interface LastTrace {
   path: string;
   status: number;
   summary: string;
+  crudOp: CrudOp;
+  sqlObject: string;
+  sqlStatement: string;
+  message: string;
   at: number;
 }
 
@@ -125,6 +129,10 @@ function captureSqlTrace(res: Response, method: string, path: string): void {
         path,
         status: res.status,
         summary: `${last.crudOp} ${last.sqlObject}`,
+        crudOp: last.crudOp,
+        sqlObject: last.sqlObject,
+        sqlStatement: last.sqlStatement,
+        message: last.message,
         at: Date.now(),
       };
     }

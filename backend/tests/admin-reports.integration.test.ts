@@ -61,6 +61,24 @@ describe('admin users CRUD', () => {
 
     await (await api()).delete(`/api/admin/users/${res.body.id}`).set(auth(session.token));
   });
+
+  it('protects the sole active administrator from deletion, suspension, or role removal', async () => {
+    const session = await loginAs('admin_marco');
+    const h = auth(session.token);
+    const adminId = session.user.id;
+
+    const delSelf = await (await api()).delete(`/api/admin/users/${adminId}`).set(h);
+    expect(delSelf.status).toBe(400);
+    expect(delSelf.body.error.code).toBe('SELF_ACTION_FORBIDDEN');
+
+    const suspendSelf = await (await api()).patch(`/api/admin/users/${adminId}`).set(h).send({ status: 'suspended' });
+    expect(suspendSelf.status).toBe(400);
+    expect(suspendSelf.body.error.code).toBe('SELF_ACTION_FORBIDDEN');
+
+    const dropRole = await (await api()).patch(`/api/admin/users/${adminId}`).set(h).send({ roles: ['customer'] });
+    expect(dropRole.status).toBe(400);
+    expect(dropRole.body.error.code).toBe('SELF_ACTION_FORBIDDEN');
+  });
 });
 
 describe('admin categories', () => {
@@ -113,25 +131,104 @@ describe('admin products', () => {
     expect(del.status).toBe(204);
   });
 
-  it('lists products with spec-derived type', async () => {
+  it('lists products with spec-derived type and embedded cpu/gpu summaries', async () => {
     const session = await loginAs('admin_marco');
     const res = await (await api()).get('/api/admin/products').set(auth(session.token));
     expect(res.status).toBe(200);
-    expect(res.body.length).toBeGreaterThanOrEqual(27);
+    expect(res.body.length).toBeGreaterThanOrEqual(50);
     const types = new Set(res.body.map((p: { type: string }) => p.type));
     expect(types.has('cpu')).toBe(true);
     expect(types.has('gpu')).toBe(true);
+    const cpu = res.body.find((p: { type: string }) => p.type === 'cpu');
+    expect(cpu.cpu).toBeTruthy();
+    expect(cpu.cpu.socketType).toBeTruthy();
+  });
+
+  it('preserves CPU_Specifications when PATCH /api/admin/products/:id omits type', async () => {
+    const session = await loginAs('admin_marco');
+    const h = auth(session.token);
+
+    const created = await (await api()).post('/api/admin/products').set(h).send({
+      name: 'ITest CPU Spec Preserve',
+      brand: 'TestBrand',
+      modelNumber: 'ITEST-PRESERVE',
+      categoryId: 2,
+      type: 'cpu',
+      cpu: {
+        socketType: 'AM5',
+        coreCount: 8,
+        threadCount: 16,
+        baseClockGhz: 4.2,
+        boostClockGhz: 5.0,
+        tdpWatts: 120,
+      },
+    });
+    expect(created.status).toBe(201);
+
+    try {
+      const patched = await (await api())
+        .patch(`/api/admin/products/${created.body.id}`)
+        .set(h)
+        .send({ name: 'ITest CPU Spec Preserved Name' });
+      expect(patched.status).toBe(200);
+      expect(patched.body.type).toBe('cpu');
+      expect(patched.body.cpu).toBeTruthy();
+      expect(patched.body.cpu.socketType).toBe('AM5');
+    } finally {
+      await (await api()).delete(`/api/admin/products/${created.body.id}`).set(h);
+    }
   });
 });
 
-describe('admin listings oversight', () => {
-  it('lists all vendor listings platform-wide', async () => {
+describe('admin vendors & listings oversight', () => {
+  it('exposes aggregate seller ratings on GET /api/admin/vendors', async () => {
     const session = await loginAs('admin_marco');
-    const res = await (await api()).get('/api/admin/listings').set(auth(session.token));
+    const res = await (await api()).get('/api/admin/vendors').set(auth(session.token));
     expect(res.status).toBe(200);
-    expect(res.body.length).toBeGreaterThanOrEqual(36);
-    expect(res.body[0]).toHaveProperty('vendorName');
-    expect(res.body[0]).toHaveProperty('vendorSku');
+    expect(res.body.length).toBeGreaterThanOrEqual(15);
+    expect(res.body[0]).toHaveProperty('avgSellerRating');
+    expect(res.body[0]).toHaveProperty('sellerRatingCount');
+  });
+
+  it('lists all vendor listings with promotional pricing and supports POST + PATCH /api/admin/listings', async () => {
+    const session = await loginAs('admin_marco');
+    const h = auth(session.token);
+    const listRes = await (await api()).get('/api/admin/listings').set(h);
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.length).toBeGreaterThanOrEqual(80);
+    expect(listRes.body[0]).toHaveProperty('vendorName');
+    expect(listRes.body[0]).toHaveProperty('vendorSku');
+    expect(listRes.body[0]).toHaveProperty('effectivePrice');
+    expect(listRes.body[0]).toHaveProperty('discountPerUnit');
+    expect(listRes.body[0]).toHaveProperty('hasPromotion');
+
+    const created = await (await api()).post('/api/admin/listings').set(h).send({
+      vendorId: 2,
+      productId: 26,
+      vendorSku: 'BB-ITEST-ADMIN-B580',
+      price: 15200,
+      quantityOnHand: 3,
+      lowStockThreshold: 2,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.vendorName).toBe('Byte Bazaar PH');
+    expect(created.body.quantityOnHand).toBe(3);
+
+    const vpId = Number(created.body.vendorProductId);
+    try {
+      const patched = await (await api())
+        .patch(`/api/admin/listings/${vpId}`)
+        .set(h)
+        .send({ price: 14800, quantityOnHand: 5 });
+      expect(patched.status).toBe(200);
+      expect(patched.body.vendorName).toBe('Byte Bazaar PH');
+      expect(patched.body.price).toBe(14800);
+      expect(patched.body.quantityOnHand).toBe(5);
+    } finally {
+      const { adminPool } = await import('../src/config/database.config');
+      await adminPool.query(`DELETE FROM Inventory_Transactions WHERE vendor_product_id = ?`, [vpId]);
+      await adminPool.query(`DELETE FROM Vendor_Products WHERE vendor_product_id = ?`, [vpId]);
+    }
   });
 });
 
@@ -212,5 +309,14 @@ describe('admin reports', () => {
       // Even a 0-row report must still produce the header line.
       expect(csv.text.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  it('neutralizes spreadsheet formula injection in CSV export while keeping numeric negatives unquoted', async () => {
+    const { toCsvValue } = await import('../src/services/reports.service');
+    expect(toCsvValue('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)");
+    expect(toCsvValue('+cmd|calc')).toBe("'+cmd|calc");
+    expect(toCsvValue('-1+1')).toBe("'-1+1");
+    expect(toCsvValue(-42.5)).toBe('-42.5');
+    expect(toCsvValue('hello, "world"')).toBe('"hello, ""world"""');
   });
 });

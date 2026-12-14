@@ -16,8 +16,8 @@ CREATE INDEX idx_orders_user_date
 CREATE INDEX idx_orders_status_completion
     ON Orders (order_status, completion_date);
 
-CREATE INDEX idx_vendor_orders_order_vendor
-    ON Vendor_Orders (order_id, vendor_id);
+CREATE INDEX idx_vendor_orders_vendor_status
+    ON Vendor_Orders (vendor_id, vendor_order_status, vendor_order_id);
 
 CREATE INDEX idx_vendor_orders_status_vendor
     ON Vendor_Orders (vendor_order_status, vendor_id);
