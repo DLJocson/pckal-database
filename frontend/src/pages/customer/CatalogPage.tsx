@@ -12,7 +12,7 @@ import { catalogApi, type ProductQuery } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { productDisplayName } from '../../api/dto-mappers';
 import { ProductCard } from '../../components/domain/ProductCard';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { EmptyState, ErrorState, ProductCardSkeletonGrid } from '../../components/ui/EmptyState';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { getInputClassName } from '../../components/ui/FormField';
 
@@ -33,21 +33,41 @@ interface CompareSelectionItem {
 
 export function CatalogPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialType = searchParams.get('type');
   const initialCompareId = Number(searchParams.get('compare'));
+  const initialQ = searchParams.get('q') ?? '';
+  const initialCategoryRaw = Number(searchParams.get('categoryId'));
+  const initialCategoryId = Number.isInteger(initialCategoryRaw) && initialCategoryRaw > 0 ? initialCategoryRaw : null;
+  const initialBrand = searchParams.get('brand') ?? '';
+  const initialMinPrice = searchParams.get('minPrice') ?? '';
+  const initialMaxPrice = searchParams.get('maxPrice') ?? '';
+  const initialInStock = searchParams.get('inStock') === 'true';
+  const initialSocketType = searchParams.get('socketType') ?? '';
+  const initialMinCores = searchParams.get('minCores') ?? '';
+  const initialMinVramGb = searchParams.get('minVramGb') ?? '';
 
-  const [q, setQ] = useState('');
-  const [debouncedQ, setDebouncedQ] = useState('');
-  const [categoryId, setCategoryId] = useState<number | null>(null);
+  const [q, setQ] = useState(initialQ);
+  const [debouncedQ, setDebouncedQ] = useState(initialQ.trim());
+  const [categoryId, setCategoryId] = useState<number | null>(initialCategoryId);
   const [type, setType] = useState(
     initialType === 'cpu' || initialType === 'gpu' || initialType === 'other' ? initialType : '',
   );
-  const [brand, setBrand] = useState('');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [debouncedFilters, setDebouncedFilters] = useState({ brand: '', minPrice: '', maxPrice: '' });
-  const [inStock, setInStock] = useState(false);
+  const [brand, setBrand] = useState(initialBrand);
+  const [minPrice, setMinPrice] = useState(initialMinPrice);
+  const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
+  const [debouncedFilters, setDebouncedFilters] = useState({
+    brand: initialBrand.trim(),
+    minPrice: initialMinPrice,
+    maxPrice: initialMaxPrice,
+    socketType: initialSocketType.trim(),
+    minCores: initialMinCores,
+    minVramGb: initialMinVramGb,
+  });
+  const [inStock, setInStock] = useState(initialInStock);
+  const [socketType, setSocketType] = useState(initialSocketType);
+  const [minCores, setMinCores] = useState(initialMinCores);
+  const [minVramGb, setMinVramGb] = useState(initialMinVramGb);
   const [compareItems, setCompareItems] = useState<CompareSelectionItem[]>(() =>
     Number.isInteger(initialCompareId) &&
     initialCompareId > 0 &&
@@ -65,10 +85,49 @@ export function CatalogPage() {
 
   useEffect(() => {
     const t = setTimeout(() => {
-      setDebouncedFilters({ brand: brand.trim(), minPrice, maxPrice });
+      setDebouncedFilters({
+        brand: brand.trim(),
+        minPrice,
+        maxPrice,
+        socketType: socketType.trim(),
+        minCores,
+        minVramGb,
+      });
     }, 300);
     return () => clearTimeout(t);
-  }, [brand, minPrice, maxPrice]);
+  }, [brand, minPrice, maxPrice, socketType, minCores, minVramGb]);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (debouncedQ) next.set('q', debouncedQ);
+    if (categoryId != null) next.set('categoryId', String(categoryId));
+    if (type) next.set('type', type);
+    if (debouncedFilters.brand) next.set('brand', debouncedFilters.brand);
+    if (debouncedFilters.minPrice) next.set('minPrice', debouncedFilters.minPrice);
+    if (debouncedFilters.maxPrice) next.set('maxPrice', debouncedFilters.maxPrice);
+    if (inStock) next.set('inStock', 'true');
+    if (debouncedFilters.socketType) next.set('socketType', debouncedFilters.socketType);
+    if (debouncedFilters.minCores) next.set('minCores', debouncedFilters.minCores);
+    if (debouncedFilters.minVramGb) next.set('minVramGb', debouncedFilters.minVramGb);
+    const compareParam = searchParams.get('compare');
+    if (compareParam) next.set('compare', compareParam);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [
+    debouncedQ,
+    categoryId,
+    type,
+    debouncedFilters.brand,
+    debouncedFilters.minPrice,
+    debouncedFilters.maxPrice,
+    inStock,
+    debouncedFilters.socketType,
+    debouncedFilters.minCores,
+    debouncedFilters.minVramGb,
+    searchParams,
+    setSearchParams,
+  ]);
 
   const categories = useApi(() => catalogApi.categories(), []);
   const categoryNameById = useMemo(() => {
@@ -97,6 +156,8 @@ export function CatalogPage() {
 
   const parsedMinPrice = debouncedFilters.minPrice ? Number(debouncedFilters.minPrice) : undefined;
   const parsedMaxPrice = debouncedFilters.maxPrice ? Number(debouncedFilters.maxPrice) : undefined;
+  const parsedMinCores = debouncedFilters.minCores ? Number(debouncedFilters.minCores) : undefined;
+  const parsedMinVramGb = debouncedFilters.minVramGb ? Number(debouncedFilters.minVramGb) : undefined;
 
   const query: ProductQuery = {
     q: debouncedQ || undefined,
@@ -106,6 +167,9 @@ export function CatalogPage() {
     minPrice: parsedMinPrice != null && Number.isFinite(parsedMinPrice) && parsedMinPrice >= 0 ? parsedMinPrice : undefined,
     maxPrice: parsedMaxPrice != null && Number.isFinite(parsedMaxPrice) && parsedMaxPrice >= 0 ? parsedMaxPrice : undefined,
     inStock: inStock ? 'true' : undefined,
+    socketType: debouncedFilters.socketType || undefined,
+    minCores: parsedMinCores != null && Number.isInteger(parsedMinCores) && parsedMinCores > 0 ? parsedMinCores : undefined,
+    minVramGb: parsedMinVramGb != null && Number.isInteger(parsedMinVramGb) && parsedMinVramGb > 0 ? parsedMinVramGb : undefined,
     limit: 60,
   };
   const products = useApi(() => catalogApi.products(query), [JSON.stringify(query)]);
@@ -180,8 +244,11 @@ export function CatalogPage() {
     setBrand('');
     setMinPrice('');
     setMaxPrice('');
-    setDebouncedFilters({ brand: '', minPrice: '', maxPrice: '' });
+    setDebouncedFilters({ brand: '', minPrice: '', maxPrice: '', socketType: '', minCores: '', minVramGb: '' });
     setInStock(false);
+    setSocketType('');
+    setMinCores('');
+    setMinVramGb('');
   };
 
   const activeFilters = useMemo(() => {
@@ -224,20 +291,45 @@ export function CatalogPage() {
     if (inStock) {
       chips.push({ key: 'inStock', label: 'In stock only', clear: () => setInStock(false) });
     }
+    if (debouncedFilters.socketType) {
+      chips.push({
+        key: 'socketType',
+        label: `Socket: ${debouncedFilters.socketType}`,
+        clear: () => { setSocketType(''); setDebouncedFilters((p) => ({ ...p, socketType: '' })); },
+      });
+    }
+    if (debouncedFilters.minCores) {
+      chips.push({
+        key: 'minCores',
+        label: `Min cores: ${debouncedFilters.minCores}`,
+        clear: () => { setMinCores(''); setDebouncedFilters((p) => ({ ...p, minCores: '' })); },
+      });
+    }
+    if (debouncedFilters.minVramGb) {
+      chips.push({
+        key: 'minVramGb',
+        label: `Min VRAM: ${debouncedFilters.minVramGb} GB`,
+        clear: () => { setMinVramGb(''); setDebouncedFilters((p) => ({ ...p, minVramGb: '' })); },
+      });
+    }
     return chips;
-  }, [q, categoryId, categoryNameById, type, brand, minPrice, maxPrice, inStock]);
+  }, [q, categoryId, categoryNameById, type, brand, minPrice, maxPrice, inStock, debouncedFilters]);
 
   const hasActiveFilters = activeFilters.length > 0;
 
   return (
-    <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
+    <div
+      className={`pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6 ${
+        compareItems.length > 0 ? 'pb-28 sm:pb-24' : ''
+      }`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
             Component catalog
           </h1>
           <div className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
-            <span>
+            <span aria-live="polite">
               {products.data
                 ? totalCount > items.length
                   ? `Showing ${items.length} of ${totalCount} products`
@@ -473,6 +565,54 @@ export function CatalogPage() {
               </div>
             </div>
 
+            <div>
+              <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] mb-2">Specifications</div>
+              <div className="space-y-2.5">
+                <div>
+                  <label htmlFor="catalog-socket-input" className="block text-[11px] text-[var(--pckal-text-muted)] mb-1">
+                    CPU socket
+                  </label>
+                  <input
+                    id="catalog-socket-input"
+                    value={socketType}
+                    onChange={(e) => setSocketType(e.target.value)}
+                    placeholder="e.g. AM5, LGA1700"
+                    className={getInputClassName({ className: '!py-1.5 !text-xs' })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="catalog-mincores-input" className="block text-[11px] text-[var(--pckal-text-muted)] mb-1">
+                    Min CPU cores
+                  </label>
+                  <input
+                    id="catalog-mincores-input"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={minCores}
+                    onChange={(e) => setMinCores(e.target.value)}
+                    placeholder="e.g. 8"
+                    className={getInputClassName({ mono: true, className: '!py-1.5 !text-xs' })}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="catalog-minvram-input" className="block text-[11px] text-[var(--pckal-text-muted)] mb-1">
+                    Min GPU VRAM (GB)
+                  </label>
+                  <input
+                    id="catalog-minvram-input"
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={minVramGb}
+                    onChange={(e) => setMinVramGb(e.target.value)}
+                    placeholder="e.g. 12"
+                    className={getInputClassName({ mono: true, className: '!py-1.5 !text-xs' })}
+                  />
+                </div>
+              </div>
+            </div>
+
             <label className="flex items-center gap-2 text-xs font-medium text-[var(--pckal-text-secondary)] cursor-pointer">
               <input
                 type="checkbox"
@@ -496,7 +636,7 @@ export function CatalogPage() {
 
         <div>
           {products.loading ? (
-            <SkeletonRows rows={6} cols={4} />
+            <ProductCardSkeletonGrid count={8} />
           ) : products.error ? (
             <ErrorState error={products.error} onRetry={products.refetch} />
           ) : items.length === 0 ? (

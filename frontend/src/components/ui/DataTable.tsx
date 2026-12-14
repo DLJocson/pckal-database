@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { SkeletonRows } from './EmptyState';
+import { TableSkeleton } from './EmptyState';
 
 export interface DataTableColumn<T> {
   key: string;
@@ -116,7 +116,7 @@ export function DataTable<T>({
     });
   };
 
-  if (loading) return <SkeletonRows rows={loadingRows} cols={Math.min(columns.length, 5)} />;
+  if (loading) return <TableSkeleton rows={loadingRows} cols={Math.min(columns.length, 5)} />;
   if (rows.length === 0) {
     return (
       <>
@@ -248,7 +248,7 @@ export function DataTable<T>({
       </div>
 
       {pageSize && pageSize > 0 && sortedRows.length > pageSize && (
-        <div className="px-4 py-2.5 border-t border-[var(--pckal-border-1)] bg-[var(--pckal-surface-2)] flex items-center justify-between gap-3 text-xs text-[var(--pckal-text-muted)]">
+        <div className="px-4 py-2.5 border-t border-[var(--pckal-border-1)] bg-[var(--pckal-surface-2)] flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs text-[var(--pckal-text-muted)]">
           <span className="font-mono">
             Showing {startItem}–{endItem} of {sortedRows.length}
           </span>

@@ -19,7 +19,7 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function lockBodyScroll() {
+export function lockBodyScroll() {
   if (typeof document === 'undefined') return;
   if (scrollLockCount === 0) {
     savedBodyOverflow = document.body.style.overflow;
@@ -28,7 +28,7 @@ function lockBodyScroll() {
   scrollLockCount += 1;
 }
 
-function unlockBodyScroll() {
+export function unlockBodyScroll() {
   if (typeof document === 'undefined' || scrollLockCount === 0) return;
   scrollLockCount -= 1;
   if (scrollLockCount === 0) {

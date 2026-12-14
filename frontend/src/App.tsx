@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/pages/**, frontend/src/components/**, frontend/src/context/**
 */
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { AppNavbar } from './components/layout/AppNavbar';
@@ -93,6 +93,23 @@ function AppShell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const withWorkspace = hasDualWorkspace(user, isAuthenticated);
+  const sessionKey = user ? `${user.id}:${user.activeRole}` : 'anon';
+  const prevRoleRef = useRef<string | null>(null);
+  const [workspaceAnnouncement, setWorkspaceAnnouncement] = useState('');
+
+  useEffect(() => {
+    const currentRole = user?.activeRole ?? null;
+    if (prevRoleRef.current && currentRole && prevRoleRef.current !== currentRole) {
+      const label =
+        currentRole === 'vendor'
+          ? 'Switched to Vendor workspace.'
+          : currentRole === 'administrator'
+            ? 'Switched to Admin console.'
+            : 'Switched to Customer workspace.';
+      setWorkspaceAnnouncement(label);
+    }
+    prevRoleRef.current = currentRole;
+  }, [user?.activeRole]);
 
   // Keep --pckal-header-h synchronized with the actual sticky header height.
   useEffect(() => {
@@ -100,6 +117,7 @@ function AppShell() {
     const headerEl = headerRef.current;
     if (!rootEl || !headerEl) return undefined;
 
+    let rafId = 0;
     const syncHeight = () => {
       const h = Math.round(headerEl.getBoundingClientRect().height);
       if (h > 0) {
@@ -107,12 +125,18 @@ function AppShell() {
       }
     };
 
+    const scheduleSync = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(syncHeight);
+    };
+
     syncHeight();
 
     if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(syncHeight);
+    const observer = new ResizeObserver(scheduleSync);
     observer.observe(headerEl);
     return () => {
+      cancelAnimationFrame(rafId);
       observer.disconnect();
       rootEl.style.removeProperty('--pckal-header-h');
     };
@@ -130,8 +154,12 @@ function AppShell() {
         <WorkspaceSwitcherBanner />
       </header>
 
+      <div className="sr-only" role="status" aria-live="polite">
+        {workspaceAnnouncement}
+      </div>
+
       <main>
-        <ErrorBoundary resetKey={location.pathname} onGoHome={() => navigate('/')}>
+        <ErrorBoundary key={sessionKey} resetKey={location.pathname} onGoHome={() => navigate('/')}>
           <Routes>
             <Route path="/" element={<RootRedirect />} />
             <Route path="/login" element={<LoginPage />} />

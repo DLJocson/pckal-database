@@ -6,13 +6,13 @@
 */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, FileBarChart, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Download, FileBarChart, RefreshCw } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDate, formatPHP } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { DbBadge } from '../../components/ui/DbBadge';
-import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { ErrorState, KpiCardSkeletonGrid, TableSkeleton } from '../../components/ui/EmptyState';
 import { StatusBadge, StockBadge } from '../../components/ui/StatusBadge';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -28,6 +28,10 @@ const OVERVIEW_REPORTS = [
 ] as const;
 
 type OverviewReportKey = (typeof OVERVIEW_REPORTS)[number];
+
+function isOverviewReport(name: ReportName): name is OverviewReportKey {
+  return (OVERVIEW_REPORTS as readonly string[]).includes(name);
+}
 
 interface ReportMeta {
   key: ReportName;
@@ -162,43 +166,59 @@ function formatReportCell(col: string, value: unknown): string {
 }
 
 export function AdminReportsPage() {
-  // Coordinated Promise.all overview state (kept separate from Detailed Report Explorer)
+  // Coordinated Promise.allSettled overview state (shared with Detailed Report Explorer when viewing an overview report)
   const [overview, setOverview] = useState<Partial<Record<OverviewReportKey, ReportResult>>>({});
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState<Error | null>(null);
+  const [overviewFailedReports, setOverviewFailedReports] = useState<OverviewReportKey[]>([]);
   const [overviewSeq, setOverviewSeq] = useState(0);
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
 
   // Detailed Report Explorer state
   const [report, setReport] = useState<ReportName>('best-selling-products');
   const [downloading, setDownloading] = useState(false);
-  const result = useApi(() => adminApi.reports.get(report), [report]);
+  const [manualExplorerSeq, setManualExplorerSeq] = useState(0);
+  const [manualExplorerKey, setManualExplorerKey] = useState<ReportName | null>(null);
+
+  const useOverviewCache = isOverviewReport(report) && !(manualExplorerSeq > 0 && manualExplorerKey === report);
+  const fetchedExplorer = useApi(
+    () => (useOverviewCache ? Promise.resolve(null) : adminApi.reports.get(report)),
+    [report, useOverviewCache, manualExplorerSeq],
+  );
 
   useEffect(() => {
     let cancelled = false;
     setOverviewLoading(true);
     setOverviewError(null);
+    setOverviewFailedReports([]);
 
     (async () => {
-      try {
-        const overviewResults = await Promise.all(
-          OVERVIEW_REPORTS.map((name) => adminApi.reports.get(name)),
-        );
-        if (cancelled) return;
-        const mapped: Partial<Record<OverviewReportKey, ReportResult>> = {};
-        OVERVIEW_REPORTS.forEach((name, idx) => {
-          mapped[name] = overviewResults[idx];
-        });
-        setOverview(mapped);
-      } catch (err) {
-        if (!cancelled) {
-          setOverviewError(err instanceof Error ? err : new Error('Could not load reporting overview.'));
+      const settled = await Promise.allSettled(
+        OVERVIEW_REPORTS.map((name) => adminApi.reports.get(name)),
+      );
+      if (cancelled) return;
+      const mapped: Partial<Record<OverviewReportKey, ReportResult>> = {};
+      const failed: OverviewReportKey[] = [];
+      let firstError: Error | null = null;
+
+      OVERVIEW_REPORTS.forEach((name, idx) => {
+        const outcome = settled[idx];
+        if (outcome.status === 'fulfilled') {
+          mapped[name] = outcome.value;
+        } else {
+          failed.push(name);
+          if (!firstError) {
+            firstError = outcome.reason instanceof Error ? outcome.reason : new Error(String(outcome.reason));
+          }
         }
-      } finally {
-        if (!cancelled) {
-          setOverviewLoading(false);
-        }
+      });
+
+      setOverview(mapped);
+      setOverviewFailedReports(failed);
+      if (failed.length === OVERVIEW_REPORTS.length) {
+        setOverviewError(firstError ?? new Error('Could not load reporting overview.'));
       }
+      setOverviewLoading(false);
     })();
 
     return () => {
@@ -207,6 +227,7 @@ export function AdminReportsPage() {
   }, [overviewSeq]);
 
   const refreshOverview = useCallback(() => {
+    setManualExplorerKey(null);
     setOverviewSeq((n) => n + 1);
   }, []);
 
@@ -263,7 +284,24 @@ export function AdminReportsPage() {
     .slice(0, 8);
 
   // Detailed Report Explorer columns & state
-  const data = result.data;
+  const overviewEntry = isOverviewReport(report) ? overview[report] : undefined;
+  const explorerData = useOverviewCache ? (overviewEntry ?? null) : fetchedExplorer.data;
+  const explorerLoading = useOverviewCache ? overviewLoading && !overviewEntry : fetchedExplorer.loading;
+  const explorerError = useOverviewCache
+    ? !overviewLoading && !overviewEntry
+      ? (overviewError ?? new Error(`Could not load ${report}.`))
+      : null
+    : fetchedExplorer.error;
+  const retryExplorer = () => {
+    if (useOverviewCache) {
+      setManualExplorerKey(report);
+      setManualExplorerSeq((n) => n + 1);
+    } else {
+      fetchedExplorer.refetch();
+    }
+  };
+
+  const data = explorerData;
   const columns = data?.columns ?? [];
   const rows = data?.rows ?? [];
   const activeMeta = useMemo(() => REPORTS.find((r) => r.key === report), [report]);
@@ -327,11 +365,35 @@ export function AdminReportsPage() {
 
       {/* KPI Overview + Reporting Summary */}
       {overviewLoading ? (
-        <SkeletonRows rows={6} cols={4} />
+        <div className="space-y-6">
+          <KpiCardSkeletonGrid count={4} colsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
+          <TableSkeleton rows={6} cols={5} />
+        </div>
       ) : overviewError ? (
         <ErrorState error={overviewError} onRetry={refreshOverview} />
       ) : (
         <div className="space-y-6">
+          {overviewFailedReports.length > 0 && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--pckal-amber-bg)] text-[var(--pckal-amber-text)] ring-1 ring-[var(--pckal-amber-ring)] px-4 py-3 text-xs"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Partial overview loaded. Could not fetch:{' '}
+                  <span className="font-mono font-semibold">{overviewFailedReports.join(', ')}</span>.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={refreshOverview}
+                className="px-2.5 py-1 rounded bg-[var(--pckal-surface-1)] ring-1 ring-[var(--pckal-amber-ring)] font-semibold hover:bg-[var(--pckal-hover)]"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {/* 4 KPI Summary Cards */}
           <section aria-label="KPI overview" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-4">
@@ -710,12 +772,15 @@ export function AdminReportsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             <select
               aria-label="Select detailed report"
               value={report}
-              onChange={(e) => setReport(e.target.value as ReportName)}
-              className="px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] text-[var(--pckal-text-primary)] outline-none focus:border-[#9929EA] min-w-[260px]"
+              onChange={(e) => {
+                setManualExplorerKey(null);
+                setReport(e.target.value as ReportName);
+              }}
+              className="w-full sm:w-auto sm:min-w-[260px] px-3 py-2 text-sm rounded-md border border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] text-[var(--pckal-text-primary)] outline-none focus:border-[#9929EA]"
             >
               {REPORT_CATEGORIES.map((category) => (
                 <optgroup key={category} label={category}>
@@ -730,7 +795,7 @@ export function AdminReportsPage() {
             <button
               type="button"
               onClick={handleExport}
-              disabled={downloading || result.loading}
+              disabled={downloading || explorerLoading}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4] disabled:opacity-50"
             >
               <Download className="w-4 h-4" aria-hidden="true" />
@@ -739,10 +804,10 @@ export function AdminReportsPage() {
           </div>
         </div>
 
-        {result.loading ? (
-          <SkeletonRows rows={8} cols={5} />
-        ) : result.error ? (
-          <ErrorState error={result.error} onRetry={result.refetch} />
+        {explorerLoading ? (
+          <TableSkeleton rows={8} cols={5} />
+        ) : explorerError ? (
+          <ErrorState error={explorerError} onRetry={retryExplorer} />
         ) : columns.length === 0 ? (
           <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-10 text-center">
             <FileBarChart className="w-10 h-10 text-[var(--pckal-text-muted)] mx-auto mb-3" aria-hidden="true" />

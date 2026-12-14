@@ -33,16 +33,22 @@ export function OfferCard({
   subtitle?: ReactNode;
   onAdded?: () => void;
 }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const addingRef = useRef(false);
   const outOfStock = offer.quantityOnHand <= 0;
+  const isCustomer = isAuthenticated && user?.activeRole === 'customer';
+  const rating = vendorRating ?? offer.vendorRating;
 
   const handleAdd = async () => {
     if (addingRef.current || outOfStock) return;
     if (!isAuthenticated) {
       navigate('/login');
+      return;
+    }
+    if (!isCustomer) {
+      showToast('warning', 'Switch to your Customer role to add items to a cart.');
       return;
     }
     addingRef.current = true;
@@ -80,15 +86,15 @@ export function OfferCard({
             )}
           </div>
           {subtitle && <div className="text-[11px] text-[var(--pckal-text-muted)] mt-0.5">{subtitle}</div>}
-          {vendorRating && vendorRating.count > 0 && (
+          {rating && rating.count > 0 && (
             <div className="flex items-center gap-1 mt-0.5">
               <RatingStars
-                value={vendorRating.average ?? 0}
+                value={rating.average ?? 0}
                 size={11}
                 label={`${offer.vendorName} seller rating`}
               />
               <span className="text-[11px] text-[var(--pckal-text-muted)]">
-                {vendorRating.average?.toFixed(1)} ({vendorRating.count})
+                {rating.average?.toFixed(1)} ({rating.count})
               </span>
             </div>
           )}
@@ -96,9 +102,15 @@ export function OfferCard({
         </div>
         <div className="text-right flex-none">
           {offer.hasPromotion && (
-            <div className="text-[11px] text-[var(--pckal-text-muted)] line-through">{formatPHP(offer.regularPrice)}</div>
+            <div className="text-[11px] font-mono tabular-nums text-[var(--pckal-text-muted)] line-through">
+              {formatPHP(offer.regularPrice)}
+            </div>
           )}
-          <div className={`text-sm font-bold ${offer.hasPromotion ? 'text-[var(--pckal-gold-text)]' : 'text-[var(--pckal-text-primary)]'}`}>
+          <div
+            className={`text-sm font-bold font-mono tabular-nums ${
+              offer.hasPromotion ? 'text-[var(--pckal-gold-text)]' : 'text-[var(--pckal-text-primary)]'
+            }`}
+          >
             {formatPHP(offer.effectivePrice)}
           </div>
           <StockBadge qty={offer.quantityOnHand} threshold={offer.lowStockThreshold} className="mt-1" />
@@ -116,8 +128,9 @@ export function OfferCard({
         </div>
         <button
           type="button"
-          disabled={outOfStock || adding}
+          disabled={outOfStock || adding || (isAuthenticated && !isCustomer)}
           aria-busy={adding || undefined}
+          title={isAuthenticated && !isCustomer ? 'Switch to Customer role to add items to cart' : undefined}
           onClick={handleAdd}
           className="text-xs px-3 py-1.5 rounded-md bg-[#9929EA] text-white font-medium hover:bg-[#8a1fd4] disabled:bg-[#9929EA]/30 disabled:cursor-not-allowed"
         >

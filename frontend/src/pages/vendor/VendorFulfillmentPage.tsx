@@ -9,9 +9,10 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowRight, Pencil, Search, Truck, XCircle } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
-import { formatDateTime, formatPHP, normalizeShipment } from '../../api/dto-mappers';
+import { formatDate, formatDateTime, formatPHP, normalizeShipment } from '../../api/dto-mappers';
 import { OrderStatusStepper } from '../../components/domain/OrderStatusStepper';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -261,6 +262,7 @@ function FulfillmentModal({
           <div>
             <div className="text-xs font-semibold text-[var(--pckal-text-muted)] mb-1.5">Items</div>
             <table className="dashboard-table w-full text-xs">
+              <caption className="sr-only">Suborder #{order.vendorOrderId} items</caption>
               <tbody>
                 {order.items.map((i) => (
                   <tr key={i.orderItemId}>
@@ -435,6 +437,18 @@ export function VendorFulfillmentPage() {
     });
   };
 
+  const activeFilters: ActiveFilterChip[] = [];
+  if (statusFilter !== 'all') {
+    activeFilters.push({ key: 'status', label: `Status: ${statusFilter}`, onClear: () => setStatusFilter('all') });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setSearch('');
+  };
+
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
@@ -481,6 +495,15 @@ export function VendorFulfillmentPage() {
         </div>
       </div>
 
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={filtered.length}
+        totalCount={allOrders.length}
+        itemLabel="suborders"
+        className="mb-4"
+      />
+
       {orders.loading ? (
         <SkeletonRows rows={5} cols={4} />
       ) : orders.error ? (
@@ -517,6 +540,16 @@ export function VendorFulfillmentPage() {
                   </div>
                   <StatusBadge status={o.status} />
                 </div>
+
+                {(o.orderId != null || o.customerName || o.paymentStatus || o.orderDate) && (
+                  <div className="px-4 py-1.5 bg-[var(--pckal-surface-1)] border-b border-[var(--pckal-border-1)] text-[11px] text-[var(--pckal-text-muted)] flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                    {o.orderId != null && <span>Order <span className="font-mono text-[var(--pckal-text-secondary)]">#{o.orderId}</span></span>}
+                    {o.orderDate && <span>· {formatDate(o.orderDate)}</span>}
+                    {o.customerName && <span>· {o.customerName}</span>}
+                    {o.paymentStatus && <span>· Payment: {o.paymentStatus.replace(/_/g, ' ')}</span>}
+                    {o.paymentMethod && <span>· {o.paymentMethod.replace(/_/g, ' ')}</span>}
+                  </div>
+                )}
 
                 <div className="p-4 flex-1 flex flex-col gap-3">
                   <div className="space-y-1.5">

@@ -6,7 +6,7 @@
 */
 
 import { useMemo } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRightLeft, Box, Cpu, Monitor, Sparkles } from 'lucide-react';
 import { catalogApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
@@ -47,6 +47,8 @@ function specRows(product: ProductDto): [string, string][] {
 
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo || '/catalog';
   const productId = Number(id);
   const validId = Number.isInteger(productId) && productId > 0;
 
@@ -112,7 +114,7 @@ export function ProductDetailPage() {
     <div className="pckal-view-enter max-w-3xl mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
         <Link
-          to="/catalog"
+          to={backTo}
           className="inline-flex items-center gap-1.5 text-sm text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)]"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to catalog

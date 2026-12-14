@@ -11,7 +11,7 @@ import { ArrowRight } from 'lucide-react';
 import { vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatPHP } from '../../api/dto-mappers';
-import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { ErrorState, KpiCardSkeletonGrid } from '../../components/ui/EmptyState';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { DbBadge } from '../../components/ui/DbBadge';
 
@@ -59,7 +59,7 @@ export function VendorSalesPage() {
       </div>
 
       {sales.loading ? (
-        <SkeletonRows rows={3} cols={4} />
+        <KpiCardSkeletonGrid count={4} colsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" />
       ) : sales.error ? (
         <ErrorState error={sales.error} onRetry={sales.refetch} />
       ) : !s ? null : (
@@ -152,6 +152,82 @@ export function VendorSalesPage() {
               </div>
             </div>
           </div>
+
+          {/* Monthly breakdown */}
+          {s.monthlySales && s.monthlySales.length > 0 && (
+            <section className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
+              <div className="px-4 py-3 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[var(--pckal-text-primary)]">Sales by month</h2>
+                <DbBadge obj="vw_vendor_sales_summary" />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="dashboard-table w-full text-xs">
+                  <caption className="sr-only">Monthly completed sales</caption>
+                  <thead>
+                    <tr>
+                      <th className="!text-left px-4 py-2">Month</th>
+                      <th className="!text-right px-4 py-2">Suborders</th>
+                      <th className="!text-right px-4 py-2">Units</th>
+                      <th className="!text-right px-4 py-2">Gross</th>
+                      <th className="!text-right px-4 py-2">Discounts</th>
+                      <th className="!text-right px-4 py-2">Net sales</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.monthlySales.map((m) => (
+                      <tr key={`${m.year}-${m.month}`}>
+                        <td className="px-4 py-2 text-[var(--pckal-text-secondary)] font-medium">{m.label}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{m.completedSuborders}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{m.unitsSold}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{formatPHP(m.grossSales)}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">−{formatPHP(m.totalDiscounts)}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold text-[var(--pckal-gold-text)]">
+                          {formatPHP(m.netSales)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Per-product breakdown */}
+          {s.salesByProduct && s.salesByProduct.length > 0 && (
+            <section className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
+              <div className="px-4 py-3 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-[var(--pckal-text-primary)]">Sales by product</h2>
+                <DbBadge obj="vw_best_selling_products" />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="dashboard-table w-full text-xs">
+                  <caption className="sr-only">Net sales by product</caption>
+                  <thead>
+                    <tr>
+                      <th className="!text-left px-4 py-2">Product</th>
+                      <th className="!text-right px-4 py-2">Units sold</th>
+                      <th className="!text-right px-4 py-2">Net sales</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.salesByProduct.map((p) => (
+                      <tr key={p.productId}>
+                        <td className="px-4 py-2">
+                          <div className="font-medium text-[var(--pckal-text-primary)]">
+                            {p.brand ? `${p.brand} ${p.productName}` : p.productName}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{p.unitsSold}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold text-[var(--pckal-gold-text)]">
+                          {formatPHP(p.netSales)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

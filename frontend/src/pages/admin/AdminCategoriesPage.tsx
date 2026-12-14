@@ -10,7 +10,7 @@ import { FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { EmptyState, ErrorState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
 import type { AdminCategoryDto } from '../../types/api.types';
@@ -257,7 +257,7 @@ export function AdminCategoriesPage() {
       </div>
 
       {categories.loading ? (
-        <SkeletonRows rows={6} cols={4} />
+        <TableSkeleton rows={6} cols={4} />
       ) : categories.error ? (
         <ErrorState error={categories.error} onRetry={categories.refetch} />
       ) : roots.length === 0 ? (

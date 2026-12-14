@@ -112,7 +112,7 @@ function CartRow({
         </div>
       </div>
 
-      <div className="flex items-center justify-between sm:justify-end gap-4 pl-15 sm:pl-0">
+      <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-4 pl-0">
         <div className="inline-flex items-center gap-1">
           <button
             type="button"
@@ -135,7 +135,7 @@ function CartRow({
           </button>
         </div>
 
-        <div className="w-24 text-right font-mono tabular-nums text-sm font-semibold text-[var(--pckal-text-primary)]">
+        <div className="min-w-[4.5rem] sm:w-24 text-right font-mono tabular-nums text-sm font-semibold text-[var(--pckal-text-primary)]">
           {formatPHP(item.lineTotal)}
         </div>
 

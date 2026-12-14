@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Check,
   ChevronDown,
   Cpu,
   Database,
@@ -98,13 +99,13 @@ export function AppNavbar() {
   // Move focus to first menu item when dropdown opens via keyboard or click.
   useEffect(() => {
     if (!menuOpen) return;
-    const first = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]');
+    const first = menuRef.current?.querySelector<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]');
     first?.focus();
   }, [menuOpen]);
 
   const handleMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(
-      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [],
+      menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemcheckbox"]') ?? [],
     );
     if (!items.length) return;
     const idx = items.indexOf(document.activeElement as HTMLElement);
@@ -137,7 +138,7 @@ export function AppNavbar() {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium flex-none whitespace-nowrap shrink-0 transition-colors ${
+    `flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium flex-none whitespace-nowrap shrink-0 transition-colors ${
       isActive
         ? `bg-[var(--pckal-purple-soft-bg)] text-[var(--pckal-text-primary)] ring-1 ring-[#9929EA]/50 ${ACTIVE_GLOW}`
         : 'text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)] hover:bg-[var(--pckal-hover)]'
@@ -147,23 +148,27 @@ export function AppNavbar() {
 
   const roleNavLinks = isAdmin ? (
     <NavLink to="/admin" className={navLinkClass}>
-      <Shield className="w-3.5 h-3.5" /> Admin Console
+      <Shield className="w-3.5 h-3.5" aria-hidden="true" />
+      <span className="sm:hidden">Admin</span>
+      <span className="hidden sm:inline">Admin Console</span>
     </NavLink>
   ) : isVendor ? (
     <NavLink to="/vendor" className={navLinkClass}>
-      <Store className="w-3.5 h-3.5" /> Vendor Dashboard
+      <Store className="w-3.5 h-3.5" aria-hidden="true" />
+      <span className="sm:hidden">Vendor</span>
+      <span className="hidden sm:inline">Vendor Dashboard</span>
     </NavLink>
   ) : (
     CUSTOMER_NAV.map((item) => (
       <NavLink key={item.to} to={item.to} className={navLinkClass}>
-        <item.icon className="w-3.5 h-3.5" /> {item.label}
+        <item.icon className="w-3.5 h-3.5" aria-hidden="true" /> {item.label}
       </NavLink>
     ))
   );
 
   return (
     <div className="h-14 bg-[var(--pckal-header-bg)] backdrop-blur-md text-[var(--pckal-text-primary)] border-b border-[#9929EA]/30">
-      <div className="max-w-[1440px] mx-auto px-4 lg:px-6 h-full flex items-center gap-2">
+      <div className="max-w-[1440px] mx-auto px-2.5 sm:px-4 lg:px-6 h-full flex items-center gap-1.5 sm:gap-2">
         <Link
           to={isAuthenticated ? (isAdmin ? '/admin' : isVendor ? '/vendor' : '/catalog') : '/login'}
           className="flex items-center gap-2 font-semibold text-[15px] flex-none"
@@ -191,16 +196,20 @@ export function AppNavbar() {
         {isCustomer && isAuthenticated && (
           <NavLink
             to="/cart"
-            className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm font-medium flex-none whitespace-nowrap transition-colors ${
+            aria-label={`Shopping cart${cartCount > 0 ? `, ${cartCount} items` : ''}`}
+            className={`relative flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-sm font-medium flex-none whitespace-nowrap transition-colors ${
               cartActive
                 ? `bg-[var(--pckal-purple-soft-bg)] text-[var(--pckal-text-primary)] ring-1 ring-[#9929EA]/50 ${ACTIVE_GLOW}`
                 : 'text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)] hover:bg-[var(--pckal-hover)]'
             }`}
           >
-            <ShoppingCart className="w-4 h-4" />
-            <span>Cart</span>
+            <ShoppingCart className="w-4 h-4" aria-hidden="true" />
+            <span className="hidden sm:inline">Cart</span>
             {cartCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-[#9929EA] text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+              <span
+                key={cartCount}
+                className="pckal-badge-bump absolute -top-1.5 -right-1.5 bg-[#9929EA] text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center tabular-nums"
+              >
                 {cartCount}
               </span>
             )}
@@ -209,16 +218,19 @@ export function AppNavbar() {
 
         <div className="ml-auto flex items-center gap-1.5 flex-none">
           {!presentationMode && (
-            <label className="debug-chrome hidden xl:flex items-center gap-1.5 text-xs text-[var(--pckal-text-muted)] flex-none select-none cursor-pointer border-l border-[var(--pckal-border-2)] pl-3 ml-1 whitespace-nowrap">
+            <label
+              title="Show SQL / DB Mapping"
+              className="debug-chrome hidden xl:flex items-center gap-1.5 text-xs text-[var(--pckal-text-muted)] flex-none select-none cursor-pointer border-l border-[var(--pckal-border-2)] pl-2.5 ml-0.5 whitespace-nowrap"
+            >
               <input
                 type="checkbox"
                 checked={showSql}
                 onChange={toggleShowSql}
                 className="accent-[#9929EA] w-3.5 h-3.5"
               />
-              <Database className="w-3.5 h-3.5" />
-              <span className="hidden min-[1360px]:inline">Show SQL / DB Mapping</span>
-              <span className="min-[1360px]:hidden">Show SQL</span>
+              <Database className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden 2xl:inline">Show SQL / DB Mapping</span>
+              <span className="2xl:hidden">Show SQL</span>
             </label>
           )}
 
@@ -226,18 +238,20 @@ export function AppNavbar() {
             type="button"
             onClick={togglePresentationMode}
             aria-pressed={presentationMode}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium ring-1 transition flex-none whitespace-nowrap ${
+            className={`${
+              isAuthenticated && !presentationMode ? 'hidden md:flex' : 'flex'
+            } items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-medium ring-1 transition flex-none whitespace-nowrap ${
               presentationMode
                 ? 'bg-[var(--pckal-purple-soft-bg)] text-[var(--pckal-accent-soft-text)] ring-[#9929EA]/40'
                 : 'bg-[var(--pckal-surface-2)] text-[var(--pckal-text-muted)] ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover-strong)]'
             }`}
             title="Hide developer and database debug chrome"
           >
-            <Presentation className="w-3.5 h-3.5 sm:hidden" />
-            <span className="hidden sm:inline xl:hidden">
+            <Presentation className="w-3.5 h-3.5 sm:hidden" aria-hidden="true" />
+            <span className="hidden sm:inline 2xl:hidden">
               {presentationMode ? 'Exit' : 'Present'}
             </span>
-            <span className="hidden xl:inline">
+            <span className="hidden 2xl:inline">
               {presentationMode ? 'Exit presentation' : 'Presentation mode'}
             </span>
           </button>
@@ -248,10 +262,10 @@ export function AppNavbar() {
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             aria-pressed={theme === 'light'}
-            className="pckal-theme-toggle flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-semibold ring-1 ring-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] text-[var(--pckal-text-secondary)] hover:bg-[var(--pckal-hover)] transition flex-none"
+            className="pckal-theme-toggle flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-semibold ring-1 ring-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)] text-[var(--pckal-text-secondary)] hover:bg-[var(--pckal-hover)] transition flex-none"
           >
-            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" aria-hidden="true" /> : <Moon className="w-3.5 h-3.5" aria-hidden="true" />}
+            <span className="hidden sm:inline">{theme === 'dark' ? 'Light' : 'Dark'}</span>
           </button>
 
           {!presentationMode && (
@@ -260,16 +274,18 @@ export function AppNavbar() {
               onClick={() => setSqlLogOpen(!sqlLogOpen)}
               aria-expanded={sqlLogOpen}
               aria-controls="pckal-sql-drawer"
-              className={`debug-chrome flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-[var(--pckal-emerald-bg)] ring-1 text-[var(--pckal-emerald-text)] hover:bg-[var(--pckal-emerald-hover)] transition flex-none whitespace-nowrap ${
+              className={`debug-chrome ${
+                isAuthenticated ? 'hidden md:flex' : 'flex'
+              } items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-md text-xs font-medium bg-[var(--pckal-emerald-bg)] ring-1 text-[var(--pckal-emerald-text)] hover:bg-[var(--pckal-emerald-hover)] transition flex-none whitespace-nowrap ${
                 sqlLogOpen
                   ? `ring-[#9929EA] ${ACTIVE_GLOW}`
                   : 'ring-[var(--pckal-emerald-ring)]'
               }`}
               title="Open the live SQL execution log"
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="hidden lg:inline">SQL Log</span>
-              <span className="font-mono">({sqlEvents.length})</span>
+              <span className="font-mono tabular-nums">({sqlEvents.length})</span>
             </button>
           )}
 
@@ -331,16 +347,26 @@ export function AppNavbar() {
                     </Link>
 
                     {!presentationMode && (
-                      <div className="debug-chrome xl:hidden px-3 py-2 border-y border-[var(--pckal-border-1)] space-y-1.5">
-                        <label className="flex items-center gap-2 text-xs text-[var(--pckal-text-secondary)] cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={showSql}
-                            onChange={toggleShowSql}
-                            className="accent-[#9929EA] w-3.5 h-3.5"
-                          />
+                      <div className="debug-chrome xl:hidden py-1.5 border-y border-[var(--pckal-border-1)] space-y-0.5">
+                        <button
+                          type="button"
+                          role="menuitemcheckbox"
+                          aria-checked={showSql}
+                          onClick={toggleShowSql}
+                          className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-[var(--pckal-text-secondary)] hover:bg-[var(--pckal-hover)] text-left"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
+                              showSql
+                                ? 'bg-[#9929EA] border-[#9929EA] text-white'
+                                : 'border-[var(--pckal-border-2)] bg-[var(--pckal-surface-1)]'
+                            }`}
+                          >
+                            {showSql && <Check className="w-2.5 h-2.5" />}
+                          </span>
                           <span>Show SQL / DB Mapping</span>
-                        </label>
+                        </button>
                         <button
                           type="button"
                           role="menuitem"
@@ -348,9 +374,9 @@ export function AppNavbar() {
                             closeMenu(false);
                             setSqlLogOpen(true);
                           }}
-                          className="w-full flex items-center gap-2 text-xs text-[var(--pckal-text-secondary)] hover:text-[var(--pckal-text-primary)] py-0.5 text-left"
+                          className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-[var(--pckal-text-secondary)] hover:bg-[var(--pckal-hover)] hover:text-[var(--pckal-text-primary)] text-left"
                         >
-                          <History className="w-3.5 h-3.5" /> SQL Log ({sqlEvents.length})
+                          <History className="w-3.5 h-3.5" aria-hidden="true" /> SQL Log ({sqlEvents.length})
                         </button>
                       </div>
                     )}

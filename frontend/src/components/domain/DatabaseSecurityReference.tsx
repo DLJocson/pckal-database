@@ -157,6 +157,7 @@ export function DatabaseSecurityReference() {
             </div>
             <button
               type="button"
+              aria-expanded={showRevokeSql}
               onClick={() => setShowRevokeSql((v) => !v)}
               className="px-2.5 py-1 rounded text-[11px] font-medium ring-1 ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover)]"
             >
@@ -193,6 +194,7 @@ export function DatabaseSecurityReference() {
             </div>
             <button
               type="button"
+              aria-expanded={showAuditSql}
               onClick={() => setShowAuditSql((v) => !v)}
               className="px-2.5 py-1 rounded text-[11px] font-medium ring-1 ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover)]"
             >

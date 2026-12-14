@@ -5,12 +5,13 @@
     Prerequisites: frontend/src/api/api-endpoints.ts ordersApi, StatusBadge.tsx, dto-mappers.ts
 */
 
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowDownUp, ChevronRight, Package, Search } from 'lucide-react';
 import { ordersApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDate, formatDateTime, formatPHP, paymentMethodLabel } from '../../api/dto-mappers';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { DbBadge } from '../../components/ui/DbBadge';
@@ -28,12 +29,28 @@ const STATUS_FILTERS = [
 type StatusFilterKey = (typeof STATUS_FILTERS)[number]['key'];
 
 export function OrdersPage() {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialStatus = searchParams.get('status') ?? 'all';
+  const initialSort = searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
   const orders = useApi(() => ordersApi.list(), []);
   const list = orders.data ?? [];
 
-  const [searchId, setSearchId] = useState('');
-  const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('all');
-  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [searchId, setSearchId] = useState(() => searchParams.get('q') ?? '');
+  const [statusFilter, setStatusFilter] = useState<StatusFilterKey>(() =>
+    STATUS_FILTERS.some((f) => f.key === initialStatus) ? (initialStatus as StatusFilterKey) : 'all',
+  );
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>(initialSort);
+
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (searchId.trim()) next.set('q', searchId.trim());
+    if (statusFilter !== 'all') next.set('status', statusFilter);
+    if (sortOrder !== 'newest') next.set('sort', sortOrder);
+    if (next.toString() !== searchParams.toString()) {
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchId, statusFilter, sortOrder, searchParams, setSearchParams]);
 
   const statusCounts = useMemo(() => {
     const counts: Record<string, number> = { all: list.length };
@@ -56,6 +73,22 @@ export function OrdersPage() {
     });
     return next;
   }, [list, searchId, statusFilter, sortOrder]);
+
+  const activeFilters = useMemo<ActiveFilterChip[]>(() => {
+    const chips: ActiveFilterChip[] = [];
+    if (searchId.trim()) {
+      chips.push({ key: 'q', label: `Order #${searchId.trim().replace(/^#/, '')}`, onClear: () => setSearchId('') });
+    }
+    if (statusFilter !== 'all') {
+      chips.push({ key: 'status', label: `Status: ${statusFilter}`, onClear: () => setStatusFilter('all') });
+    }
+    return chips;
+  }, [searchId, statusFilter]);
+
+  const clearFilters = () => {
+    setSearchId('');
+    setStatusFilter('all');
+  };
 
   return (
     <div className="pckal-view-enter max-w-4xl mx-auto px-4 lg:px-6 py-6">
@@ -122,6 +155,14 @@ export function OrdersPage() {
             );
           })}
         </div>
+
+        <ActiveFilterBar
+          filters={activeFilters}
+          onClearAll={clearFilters}
+          showingCount={filtered.length}
+          totalCount={list.length}
+          itemLabel="orders"
+        />
       </div>
 
       {orders.loading ? (
@@ -166,6 +207,7 @@ export function OrdersPage() {
               <Link
                 key={o.id}
                 to={`/orders/${o.id}`}
+                state={{ backTo: `/orders${location.search}` }}
                 className="block pckal-card-hover bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] hover:ring-[#9929EA]/50 p-4 transition-all"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -201,7 +243,7 @@ export function OrdersPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-13 sm:pl-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pl-0">
                     <div className="text-left sm:text-right">
                       <div className="text-[10px] uppercase tracking-wide text-[var(--pckal-text-muted)]">Order total</div>
                       <div className="text-base font-bold font-mono tabular-nums text-[var(--pckal-text-primary)]">

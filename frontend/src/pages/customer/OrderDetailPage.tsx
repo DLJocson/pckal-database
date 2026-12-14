@@ -6,7 +6,7 @@
 */
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CreditCard, Info, MapPin, Store, Truck } from 'lucide-react';
 import { ordersApi, reviewsApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
@@ -14,21 +14,23 @@ import { formatDate, formatDateTime, formatPHP, paymentMethodLabel } from '../..
 import { OrderStatusStepper } from '../../components/domain/OrderStatusStepper';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { Modal } from '../../components/ui/Modal';
-import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { ErrorState, OrderDetailSkeleton } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
-import type { CreateReviewRequest, OrderItemDto } from '../../types/api.types';
+import type { CreateReviewRequest, OrderItemDto, ReviewDto, UpdateReviewRequest } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
 import { FormField, SubmitButton, TextareaField, useFormSubmit } from '../../components/ui/FormField';
 
 function ReviewModal({
   item,
+  existing,
   open,
   onClose,
   onSubmitted,
 }: {
   item: OrderItemDto;
+  existing?: ReviewDto | null;
   open: boolean;
   onClose: () => void;
   onSubmitted: () => void;
@@ -42,13 +44,13 @@ function ReviewModal({
 
   useEffect(() => {
     if (open) {
-      setProductRating(0);
-      setSellerRating(0);
-      setReviewText('');
+      setProductRating(existing?.productRating ?? 0);
+      setSellerRating(existing?.sellerRating ?? 0);
+      setReviewText(existing?.comment ?? '');
       setError(null);
       setFieldErrors({});
     }
-  }, [item.orderItemId, open]);
+  }, [item.orderItemId, existing?.id, open]);
 
   const handleSubmit = async (ev: FormEvent) => {
     ev.preventDefault();
@@ -61,17 +63,27 @@ function ReviewModal({
     }
     await run(async () => {
       try {
-        const body: CreateReviewRequest = {
-          productRating,
-          sellerRating: sellerRating > 0 ? sellerRating : productRating,
-          reviewText: reviewText.trim() || null,
-        };
-        await reviewsApi.create(item.orderItemId, body);
-        showToast('success', 'Review submitted.');
+        if (existing) {
+          const body: UpdateReviewRequest = {
+            productRating,
+            sellerRating: sellerRating > 0 ? sellerRating : null,
+            reviewText: reviewText.trim() || null,
+          };
+          await reviewsApi.update(existing.id, body);
+          showToast('success', 'Review updated.');
+        } else {
+          const body: CreateReviewRequest = {
+            productRating,
+            sellerRating: sellerRating > 0 ? sellerRating : productRating,
+            reviewText: reviewText.trim() || null,
+          };
+          await reviewsApi.create(item.orderItemId, body);
+          showToast('success', 'Review submitted.');
+        }
         onSubmitted();
         onClose();
       } catch (err) {
-        const parsed = extractApiFormErrors(err, 'Could not submit review.');
+        const parsed = extractApiFormErrors(err, existing ? 'Could not update review.' : 'Could not submit review.');
         setError(parsed.summary);
         setFieldErrors(parsed.fieldErrors);
       }
@@ -82,15 +94,21 @@ function ReviewModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Review ${item.productName}`}
-      dirty={reviewText.length > 0 || productRating > 0 || sellerRating > 0}
+      title={existing ? `Edit review — ${item.productName}` : `Review ${item.productName}`}
+      dirty={
+        existing
+          ? productRating !== existing.productRating ||
+            sellerRating !== (existing.sellerRating ?? 0) ||
+            reviewText !== (existing.comment ?? '')
+          : reviewText.length > 0 || productRating > 0 || sellerRating > 0
+      }
       footer={
         <>
           <button type="button" onClick={onClose} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
             Cancel
           </button>
-          <SubmitButton form="review-form" pending={busy} pendingLabel="Submitting…">
-            Submit review
+          <SubmitButton form="review-form" pending={busy} pendingLabel={existing ? 'Saving…' : 'Submitting…'}>
+            {existing ? 'Save changes' : 'Submit review'}
           </SubmitButton>
         </>
       }
@@ -148,11 +166,13 @@ function CompactOrderItemRow({
   paymentSucceeded,
   suborderCompleted,
   onReview,
+  onEditReview,
 }: {
   item: OrderItemDto;
   paymentSucceeded: boolean;
   suborderCompleted: boolean;
   onReview: (item: OrderItemDto) => void;
+  onEditReview: (item: OrderItemDto) => void;
 }) {
   const hasPromo = item.discountPerUnit > 0;
   return (
@@ -194,6 +214,13 @@ function CompactOrderItemRow({
               <div className="text-[10px] text-[var(--pckal-text-muted)]">
                 Reviewed {formatDate(item.review.createdAt)}
               </div>
+              <button
+                type="button"
+                onClick={() => onEditReview(item)}
+                className="text-[10px] font-medium text-[var(--pckal-accent-text)] hover:underline"
+              >
+                Edit review
+              </button>
             </div>
           ) : item.reviewable ? (
             <button
@@ -219,18 +246,21 @@ export function OrderDetailPage() {
   const orderId = Number(id);
   const validId = Number.isInteger(orderId) && orderId > 0;
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = (location.state as { backTo?: string } | null)?.backTo || '/orders';
   const order = useApi(
     () => (validId ? ordersApi.get(orderId) : Promise.reject(new Error('Invalid order ID'))),
     [orderId, validId],
   );
   const [reviewItem, setReviewItem] = useState<OrderItemDto | null>(null);
+  const [editItem, setEditItem] = useState<OrderItemDto | null>(null);
 
   const o = order.data;
 
   if (order.loading) {
     return (
       <div className="max-w-3xl mx-auto px-4 lg:px-6 py-6">
-        <SkeletonRows rows={8} cols={3} />
+        <OrderDetailSkeleton />
       </div>
     );
   }
@@ -249,7 +279,7 @@ export function OrderDetailPage() {
     <div className="pckal-view-enter max-w-3xl mx-auto px-4 lg:px-6 py-6">
       <button
         type="button"
-        onClick={() => navigate('/orders')}
+        onClick={() => navigate(backTo)}
         className="inline-flex items-center gap-1.5 text-sm text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)] mb-4"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" /> Back to orders
@@ -355,6 +385,7 @@ export function OrderDetailPage() {
                     paymentSucceeded={paymentSucceeded}
                     suborderCompleted={vo.status === 'completed'}
                     onReview={setReviewItem}
+                    onEditReview={setEditItem}
                   />
                 ))}
               </div>
@@ -408,6 +439,16 @@ export function OrderDetailPage() {
           item={reviewItem}
           open={reviewItem !== null}
           onClose={() => setReviewItem(null)}
+          onSubmitted={order.refetch}
+        />
+      )}
+
+      {editItem?.review && (
+        <ReviewModal
+          item={editItem}
+          existing={editItem.review}
+          open={editItem !== null}
+          onClose={() => setEditItem(null)}
           onSubmitted={order.refetch}
         />
       )}

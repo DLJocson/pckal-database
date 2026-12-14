@@ -113,3 +113,18 @@ No breaking changes were introduced to existing frontend API consumers. Prompt 2
    - `GET /api/admin/products` now embeds `cpu` / `gpu` specification objects directly on each `AdminProductDto` (eliminating the extra `catalogApi.product(p.id)` prefill round-trip if desired).
    - `GET /api/admin/listings`, `POST /api/admin/listings`, and `PATCH /api/admin/listings/:id` now return `effectivePrice`, `discountPerUnit`, and `hasPromotion`, and `POST /api/admin/listings` enables admin listing creation.
 6. **Admin Safeguards & Auth Errors:** Frontend can rely on `400 SELF_ACTION_FORBIDDEN`, `400 LAST_ADMIN_PROTECTED`, `403 ACCOUNT_INACTIVE`, and `403 VENDOR_INACTIVE` error codes.
+
+---
+
+## 7. Prompt 2 Frontend Alignment Status (2026-12-14)
+
+All handoff items above are now **implemented in the frontend** — see `frontend-backend-database-connectivity.md` for the full matrix:
+
+- `ProductQuery` includes `socketType`/`minCores`/`minVramGb`; `CatalogPage` exposes them as debounced sidebar filters with URL-param sync and filter chips.
+- `OfferDto.vendorRating` is typed and `OfferCard` falls back to `offer.vendorRating`, so seller ratings render on product detail and storefront listings without caller changes.
+- `reviewsApi.update` → `PATCH /api/reviews/:id` is wired; `OrderDetailPage` review modal supports edit mode for existing reviews.
+- `InventoryTransactionDto.balanceAfter`, `VendorOrderDto` order/customer/payment metadata, `VendorSalesSummaryDto.monthlySales`/`salesByProduct`, `AdminVendorDto.avgSellerRating`/`sellerRatingCount`, `AdminProductDto.cpu`/`gpu`, and `AdminListingDto.effectivePrice`/`discountPerUnit`/`hasPromotion` are all typed and rendered.
+- `adminApi.listings.create` → `POST /api/admin/listings` is wired via a new "New listing" modal on `AdminListingsPage`.
+- `AdminProductsPage` edit prefill now uses `GET /api/admin/products/:id` embedded specs instead of the extra `catalogApi.product` call.
+
+**Backend fix landed during Prompt 2:** `error-handler.middleware.ts` now maps mysql2 FK errnos 1216/1217 (and 1451/1452) before the generic SQLSTATE-23000 branch, so referenced-record deletes return the intended "referenced by existing data" 409 message instead of a misleading duplicate-key message.

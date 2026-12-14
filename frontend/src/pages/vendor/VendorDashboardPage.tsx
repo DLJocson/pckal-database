@@ -26,7 +26,7 @@ import { useAuth } from '../../context/AuthContext';
 import { formatPHP, productDisplayName, titleCase } from '../../api/dto-mappers';
 import { RatingStars } from '../../components/domain/RatingStars';
 import { Modal } from '../../components/ui/Modal';
-import { ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { ErrorState, KpiCardSkeletonGrid, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge, StockBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
 import { DbBadge } from '../../components/ui/DbBadge';
@@ -206,7 +206,9 @@ export function VendorDashboardPage() {
 
       {/* Sales & Health KPIs */}
       {sales.loading ? (
-        <SkeletonRows rows={3} cols={4} />
+        <div className="mb-6">
+          <KpiCardSkeletonGrid count={4} />
+        </div>
       ) : sales.error ? (
         <div className="mb-6">
           <ErrorState error={sales.error} onRetry={sales.refetch} />

@@ -12,6 +12,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatDateTime, productDisplayName } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge, StockBadge } from '../../components/ui/StatusBadge';
 import { showToast } from '../../components/ui/Toast';
@@ -51,6 +52,17 @@ function TransactionsModal({ row, onClose }: { row: InventoryRowDto | null; onCl
             }`}
           >
             {t.quantityChange > 0 ? `+${t.quantityChange}` : t.quantityChange}
+          </span>
+        ),
+      },
+      {
+        key: 'balanceAfter',
+        header: 'Balance',
+        align: 'right',
+        numeric: true,
+        render: (t) => (
+          <span className="font-mono tabular-nums text-[var(--pckal-text-secondary)]">
+            {t.balanceAfter != null ? t.balanceAfter : '—'}
           </span>
         ),
       },
@@ -272,6 +284,22 @@ export function VendorInventoryPage() {
     [],
   );
 
+  const activeFilters: ActiveFilterChip[] = [];
+  if (stockFilter !== 'all') {
+    activeFilters.push({
+      key: 'stock',
+      label: stockFilter === 'low' ? 'Low Stock' : 'Out of Stock',
+      onClear: () => setStockFilter('all'),
+    });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setStockFilter('all');
+    setSearch('');
+  };
+
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
       <div className="mb-5">
@@ -342,6 +370,15 @@ export function VendorInventoryPage() {
           />
         </div>
       </div>
+
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={filteredRows.length}
+        totalCount={allRows.length}
+        itemLabel="inventory rows"
+        className="mb-4"
+      />
 
       {inventory.error ? (
         <ErrorState error={inventory.error} onRetry={inventory.refetch} />

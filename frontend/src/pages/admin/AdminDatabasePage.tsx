@@ -5,7 +5,7 @@
     Prerequisites: DatabaseObjectExplorer.tsx, DatabaseSecurityReference.tsx, SqlQueryShowcase.tsx, databaseReference.ts
 */
 
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { Code2, Database, ShieldCheck } from 'lucide-react';
 import { DatabaseObjectExplorer } from '../../components/domain/DatabaseObjectExplorer';
 import { DatabaseSecurityReference } from '../../components/domain/DatabaseSecurityReference';
@@ -13,9 +13,26 @@ import { SqlQueryShowcase } from '../../components/domain/SqlQueryShowcase';
 import { CURATED_SQL_EXAMPLES, DB_OBJECT_REFERENCES, MYSQL_ROLES_REFERENCE } from '../../data/databaseReference';
 
 type DatabaseTabKey = 'objects' | 'security' | 'showcase';
+const TAB_ORDER: DatabaseTabKey[] = ['objects', 'security', 'showcase'];
 
 export function AdminDatabasePage() {
   const [activeTab, setActiveTab] = useState<DatabaseTabKey>('objects');
+  const tabRefs = useRef<Partial<Record<DatabaseTabKey, HTMLButtonElement | null>>>({});
+
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: DatabaseTabKey) => {
+    const idx = TAB_ORDER.indexOf(current);
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TAB_ORDER.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TAB_ORDER.length) % TAB_ORDER.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = TAB_ORDER.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextKey = TAB_ORDER[nextIdx];
+      setActiveTab(nextKey);
+      tabRefs.current[nextKey]?.focus();
+    }
+  };
 
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6 space-y-5">
@@ -41,12 +58,17 @@ export function AdminDatabasePage() {
         className="flex flex-wrap items-center gap-2 border-b border-[var(--pckal-border-1)] pb-3"
       >
         <button
+          ref={(el) => {
+            tabRefs.current.objects = el;
+          }}
           id="tab-db-objects"
           type="button"
           role="tab"
+          tabIndex={activeTab === 'objects' ? 0 : -1}
           aria-selected={activeTab === 'objects'}
           aria-controls="panel-db-objects"
           onClick={() => setActiveTab('objects')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'objects')}
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold ring-1 transition-colors ${
             activeTab === 'objects'
               ? 'bg-[#9929EA] text-white ring-[#9929EA]'
@@ -58,12 +80,17 @@ export function AdminDatabasePage() {
         </button>
 
         <button
+          ref={(el) => {
+            tabRefs.current.security = el;
+          }}
           id="tab-db-security"
           type="button"
           role="tab"
+          tabIndex={activeTab === 'security' ? 0 : -1}
           aria-selected={activeTab === 'security'}
           aria-controls="panel-db-security"
           onClick={() => setActiveTab('security')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'security')}
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold ring-1 transition-colors ${
             activeTab === 'security'
               ? 'bg-[#9929EA] text-white ring-[#9929EA]'
@@ -75,12 +102,17 @@ export function AdminDatabasePage() {
         </button>
 
         <button
+          ref={(el) => {
+            tabRefs.current.showcase = el;
+          }}
           id="tab-db-showcase"
           type="button"
           role="tab"
+          tabIndex={activeTab === 'showcase' ? 0 : -1}
           aria-selected={activeTab === 'showcase'}
           aria-controls="panel-db-showcase"
           onClick={() => setActiveTab('showcase')}
+          onKeyDown={(e) => handleTabKeyDown(e, 'showcase')}
           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-semibold ring-1 transition-colors ${
             activeTab === 'showcase'
               ? 'bg-[#9929EA] text-white ring-[#9929EA]'

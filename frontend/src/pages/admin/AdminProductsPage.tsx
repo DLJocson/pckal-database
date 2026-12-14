@@ -2,16 +2,17 @@
     File: frontend/src/pages/admin/AdminProductsPage.tsx
     Target Object(s): GET/POST/PATCH/DELETE /api/admin/products(/:id), GET /api/products/:id (spec prefill), GET /api/admin/categories
     Description: Admin product catalog management (max-w-[1200px]) — DataTable with search/type filters, race-safe edit hydration, and create/edit modal with DTO-supported CPU_Specifications / GPU_Specifications sections.
-    Prerequisites: frontend/src/api/api-endpoints.ts adminApi.products/categories + catalogApi.product, DataTable.tsx, Modal.tsx, FormField.tsx
+    Prerequisites: frontend/src/api/api-endpoints.ts adminApi.products/categories, DataTable.tsx, Modal.tsx, FormField.tsx
 */
 
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { adminApi, catalogApi } from '../../api/api-endpoints';
+import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDate } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -134,7 +135,7 @@ export function AdminProductsPage() {
     setForm(baseForm);
     setInitialForm(baseForm);
     try {
-      const detail = await catalogApi.product(p.id);
+      const detail = await adminApi.products.get(p.id);
       if (editRequestRef.current !== reqId) return;
       const hydrated: ProductForm = {
         ...baseForm,
@@ -359,6 +360,22 @@ export function AdminProductsPage() {
     [],
   );
 
+  const activeFilters: ActiveFilterChip[] = [];
+  if (typeFilter !== 'all') {
+    activeFilters.push({
+      key: 'type',
+      label: `Type: ${typeFilter.toUpperCase()}`,
+      onClear: () => setTypeFilter('all'),
+    });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setTypeFilter('all');
+    setSearch('');
+  };
+
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
@@ -415,6 +432,15 @@ export function AdminProductsPage() {
           />
         </div>
       </div>
+
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={filteredProducts.length}
+        totalCount={allProducts.length}
+        itemLabel="products"
+        className="mb-4"
+      />
 
       {products.error ? (
         <ErrorState error={products.error} onRetry={products.refetch} />

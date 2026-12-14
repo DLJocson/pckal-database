@@ -27,6 +27,7 @@ import type {
   ReportName,
   ReportResult,
   ReviewDto,
+  UpdateReviewRequest,
   ShipmentDto,
   StorefrontDto,
   VendorListingDto,
@@ -69,6 +70,9 @@ export interface ProductQuery {
   minPrice?: number;
   maxPrice?: number;
   inStock?: 'true' | 'false';
+  socketType?: string;
+  minCores?: number;
+  minVramGb?: number;
   limit?: number;
   offset?: number;
 }
@@ -112,6 +116,8 @@ export const ordersApi = {
 export const reviewsApi = {
   create: (orderItemId: number, body: CreateReviewRequest) =>
     api.post<ReviewDto>(`/order-items/${orderItemId}/reviews`, body),
+  update: (reviewId: number, body: UpdateReviewRequest) =>
+    api.patch<ReviewDto>(`/reviews/${reviewId}`, body),
 };
 
 // ---------- Vendor ----------
@@ -309,6 +315,15 @@ export const adminApi = {
 
   listings: {
     list: () => api.get<AdminListingDto[]>('/admin/listings'),
+    create: (body: {
+      vendorId: number;
+      productId: number;
+      vendorSku: string;
+      price: number;
+      status?: 'active' | 'inactive' | 'discontinued';
+      quantityOnHand?: number;
+      lowStockThreshold?: number;
+    }) => api.post<AdminListingDto>('/admin/listings', body),
     update: (
       vendorProductId: number,
       body: Partial<{

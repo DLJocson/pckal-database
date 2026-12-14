@@ -14,7 +14,8 @@ import { useApi } from '../../hooks/useApi';
 import { formatDate, formatPHP, productDisplayName } from '../../api/dto-mappers';
 import { OfferCard } from '../../components/domain/OfferCard';
 import { RatingStars } from '../../components/domain/RatingStars';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
+import { EmptyState, ErrorState, ProductCardSkeletonGrid, SkeletonRows } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { getInputClassName } from '../../components/ui/FormField';
@@ -66,7 +67,7 @@ export function VendorStorefrontPage() {
   if (storefront.loading) {
     return (
       <div className="max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
-        <SkeletonRows rows={6} cols={2} />
+        <ProductCardSkeletonGrid count={6} gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" />
       </div>
     );
   }
@@ -80,6 +81,22 @@ export function VendorStorefrontPage() {
 
   const v = s.vendor;
   const reviewList = reviews.data ?? [];
+
+  const activeFilters: ActiveFilterChip[] = [];
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  if (onSaleOnly) {
+    activeFilters.push({ key: 'sale', label: 'On sale', onClear: () => setOnSaleOnly(false) });
+  }
+  if (inStockOnly) {
+    activeFilters.push({ key: 'stock', label: 'In stock', onClear: () => setInStockOnly(false) });
+  }
+  const clearFilters = () => {
+    setSearch('');
+    setOnSaleOnly(false);
+    setInStockOnly(false);
+  };
 
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
@@ -197,6 +214,17 @@ export function VendorStorefrontPage() {
           </div>
         )}
       </div>
+
+      {s.listings.length > 0 && (
+        <ActiveFilterBar
+          filters={activeFilters}
+          onClearAll={clearFilters}
+          showingCount={filteredListings.length}
+          totalCount={s.listings.length}
+          itemLabel="listings"
+          className="mb-3"
+        />
+      )}
 
       {s.listings.length === 0 ? (
         <EmptyState title="No active listings" hint="This store has no items available right now." />

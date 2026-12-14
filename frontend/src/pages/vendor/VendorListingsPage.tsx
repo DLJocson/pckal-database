@@ -12,6 +12,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatDate, formatPHP, productDisplayName } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge, StockBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -412,6 +413,18 @@ export function VendorListingsPage() {
     [inlineId, inlinePrice, inlineThreshold, inlineError, inlineBusy, togglingId],
   );
 
+  const activeFilters: ActiveFilterChip[] = [];
+  if (statusFilter !== 'all') {
+    activeFilters.push({ key: 'status', label: `Status: ${statusFilter}`, onClear: () => setStatusFilter('all') });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setSearch('');
+  };
+
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
       <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
@@ -468,6 +481,15 @@ export function VendorListingsPage() {
           />
         </div>
       </div>
+
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={filteredRows.length}
+        totalCount={listings.data?.length ?? 0}
+        itemLabel="listings"
+        className="mb-4"
+      />
 
       {listings.error ? (
         <ErrorState error={listings.error} onRetry={listings.refetch} />

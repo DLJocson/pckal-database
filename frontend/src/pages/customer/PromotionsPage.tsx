@@ -13,7 +13,7 @@ import { notifyCartChanged } from '../../api/api-client';
 import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../context/AuthContext';
 import { formatDate, formatPHP, productDisplayName } from '../../api/dto-mappers';
-import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { EmptyState, ErrorState, PromotionCardSkeletonGrid } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/StatusBadge';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -165,7 +165,7 @@ export function PromotionsPage() {
       </div>
 
       {promotions.loading ? (
-        <SkeletonRows rows={6} cols={3} />
+        <PromotionCardSkeletonGrid count={6} />
       ) : promotions.error ? (
         <ErrorState error={promotions.error} onRetry={promotions.refetch} />
       ) : list.length === 0 ? (

@@ -12,6 +12,7 @@ import { useApi } from '../../hooks/useApi';
 import { formatDate } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
@@ -47,6 +48,7 @@ export function AdminVendorsPage() {
   const [form, setForm] = useState<VendorForm>(EMPTY);
   const [initialForm, setInitialForm] = useState<VendorForm>(EMPTY);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended' | 'deactivated'>('all');
   const [search, setSearch] = useState('');
   const saveSubmit = useFormSubmit();
   const deleteSubmit = useFormSubmit();
@@ -65,9 +67,12 @@ export function AdminVendorsPage() {
     [users.data, form.userId],
   );
 
+  const allVendors = vendors.data ?? [];
+
   const filteredVendors = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (vendors.data ?? []).filter((v) => {
+    return allVendors.filter((v) => {
+      if (statusFilter !== 'all' && v.status !== statusFilter) return false;
       if (!q) return true;
       return (
         v.storeName.toLowerCase().includes(q) ||
@@ -75,7 +80,19 @@ export function AdminVendorsPage() {
         v.ownerEmail.toLowerCase().includes(q)
       );
     });
-  }, [vendors.data, search]);
+  }, [allVendors, statusFilter, search]);
+
+  const activeFilters: ActiveFilterChip[] = [];
+  if (statusFilter !== 'all') {
+    activeFilters.push({ key: 'status', label: `Status: ${statusFilter}`, onClear: () => setStatusFilter('all') });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setStatusFilter('all');
+    setSearch('');
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -213,6 +230,23 @@ export function AdminVendorsPage() {
         render: (v) => v.listingCount,
       },
       {
+        key: 'avgSellerRating',
+        header: 'Seller rating',
+        align: 'center',
+        numeric: true,
+        sortable: true,
+        sortValue: (v) => v.avgSellerRating ?? -1,
+        render: (v) =>
+          v.avgSellerRating != null ? (
+            <span className="font-mono tabular-nums text-[var(--pckal-text-secondary)]">
+              {v.avgSellerRating.toFixed(1)}
+              <span className="text-[10px] text-[var(--pckal-text-muted)]"> ({v.sellerRatingCount ?? 0})</span>
+            </span>
+          ) : (
+            <span className="text-[var(--pckal-text-muted)]">—</span>
+          ),
+      },
+      {
         key: 'status',
         header: 'Status',
         sortable: true,
@@ -289,7 +323,28 @@ export function AdminVendorsPage() {
         </button>
       </div>
 
-      <div className="mb-4 flex justify-end">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter vendors by status">
+          {(['all', 'active', 'suspended', 'deactivated'] as const).map((s) => {
+            const active = statusFilter === s;
+            const count = s === 'all' ? allVendors.length : allVendors.filter((v) => v.status === s).length;
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setStatusFilter(s)}
+                className={`px-3 py-1 rounded-full text-xs font-medium ring-1 capitalize transition-colors ${
+                  active
+                    ? 'bg-[#9929EA] text-white ring-[#9929EA]'
+                    : 'bg-[var(--pckal-surface-1)] text-[var(--pckal-text-secondary)] ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover)]'
+                }`}
+              >
+                {s} ({count})
+              </button>
+            );
+          })}
+        </div>
         <div className="relative w-full sm:w-72">
           <Search
             className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pckal-text-muted)]"
@@ -305,6 +360,15 @@ export function AdminVendorsPage() {
           />
         </div>
       </div>
+
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={filteredVendors.length}
+        totalCount={allVendors.length}
+        itemLabel="vendors"
+        className="mb-4"
+      />
 
       {vendors.error ? (
         <ErrorState error={vendors.error} onRetry={vendors.refetch} />

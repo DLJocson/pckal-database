@@ -10,16 +10,19 @@ import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { catalogApi, vendorApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
+import { useAuth } from '../../context/AuthContext';
 import { formatDate } from '../../api/dto-mappers';
 import { RatingStars } from '../../components/domain/RatingStars';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { getInputClassName } from '../../components/ui/FormField';
 
 export function VendorRatingsPage() {
+  const { user } = useAuth();
   const me = useApi(() => vendorApi.getMe(), []);
   const sales = useApi(() => vendorApi.salesSummary(), []);
-  const vendorId = me.data?.id ?? null;
+  const vendorId = user?.vendorId ?? me.data?.id ?? null;
   const reviews = useApi(
     () => (vendorId != null ? catalogApi.vendorReviews(vendorId) : Promise.resolve([])),
     [vendorId],
@@ -52,6 +55,18 @@ export function VendorRatingsPage() {
 
   const avgSellerRating = sales.data?.avgSellerRating ?? null;
   const sellerRatingCount = sales.data?.sellerRatingCount ?? 0;
+
+  const activeFilters: ActiveFilterChip[] = [];
+  if (starFilter !== 'all') {
+    activeFilters.push({ key: 'star', label: `${starFilter} ★`, onClear: () => setStarFilter('all') });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setStarFilter('all');
+    setSearch('');
+  };
 
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
@@ -135,6 +150,15 @@ export function VendorRatingsPage() {
                   />
                 </div>
               </div>
+
+              <ActiveFilterBar
+                filters={activeFilters}
+                onClearAll={clearFilters}
+                showingCount={filtered.length}
+                totalCount={list.length}
+                itemLabel="reviews"
+                className="mb-4"
+              />
 
               {filtered.length === 0 ? (
                 <EmptyState title="No matching reviews" hint="Try another rating filter or search term." />

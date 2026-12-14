@@ -8,6 +8,8 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Copy, Eye, FileCode2, Search, Table2, Terminal, Zap, type LucideIcon } from 'lucide-react';
 import { DB_OBJECT_REFERENCES, type DbObjectKind, type DbObjectReference } from '../../data/databaseReference';
+import { ActiveFilterBar, type ActiveFilterChip } from '../ui/ActiveFilterBar';
+import { EmptyState } from '../ui/EmptyState';
 import { getInputClassName } from '../ui/FormField';
 import { showToast } from '../ui/Toast';
 
@@ -91,6 +93,22 @@ export function DatabaseObjectExplorer() {
     }
   };
 
+  const activeFilters: ActiveFilterChip[] = [];
+  if (kindFilter !== 'ALL') {
+    activeFilters.push({
+      key: 'kind',
+      label: `Kind: ${KIND_META[kindFilter].label}`,
+      onClear: () => setKindFilter('ALL'),
+    });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setKindFilter('ALL');
+    setSearch('');
+  };
+
   return (
     <div className="space-y-4">
       <div className="rounded-lg bg-[var(--pckal-surface-2)] ring-1 ring-[var(--pckal-border-1)] px-4 py-3 text-xs text-[var(--pckal-text-secondary)]">
@@ -137,7 +155,30 @@ export function DatabaseObjectExplorer() {
         </div>
       </div>
 
-      <div className="space-y-2.5">
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={filtered.length}
+        totalCount={DB_OBJECT_REFERENCES.length}
+        itemLabel="database objects"
+      />
+
+      {filtered.length === 0 ? (
+        <EmptyState
+          title="No database objects match"
+          hint="Try clearing your search or object-type filter."
+          action={
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="px-4 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]"
+            >
+              Clear filters
+            </button>
+          }
+        />
+      ) : (
+        <div className="space-y-2.5">
         {filtered.map((obj) => {
           const meta = KIND_META[obj.kind];
           const Icon = meta.icon;
@@ -226,7 +267,8 @@ export function DatabaseObjectExplorer() {
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

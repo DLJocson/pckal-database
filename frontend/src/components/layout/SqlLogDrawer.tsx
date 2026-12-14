@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Terminal, X } from 'lucide-react';
 import { useDebug, type CrudOp, type SqlLogEntry } from '../../context/DebugContext';
-import { ConfirmModal } from '../ui/Modal';
+import { ConfirmModal, lockBodyScroll, unlockBodyScroll } from '../ui/Modal';
 
 const CRUD_FILTERS: (CrudOp | 'all')[] = ['all', 'CREATE', 'READ', 'UPDATE', 'DELETE', 'PROC', 'TRIGGER', 'ERROR'];
 
@@ -51,8 +51,7 @@ export function SqlLogDrawer() {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
 
     requestAnimationFrame(() => {
       closeButtonRef.current?.focus();
@@ -95,7 +94,7 @@ export function SqlLogDrawer() {
 
     return () => {
       document.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = prevOverflow;
+      unlockBodyScroll();
       const target = previousFocusRef.current;
       previousFocusRef.current = null;
       if (target && target.isConnected) {
@@ -134,7 +133,7 @@ export function SqlLogDrawer() {
         aria-labelledby="sql-drawer-title"
         aria-describedby="sql-drawer-subtitle"
       >
-        <div className="px-5 py-4 border-b border-[#2A233D] flex items-start justify-between gap-3">
+        <div className="px-4 sm:px-5 py-4 border-b border-[#2A233D] flex items-start justify-between gap-3">
           <div>
             <h2 id="sql-drawer-title" className="flex items-center gap-2 text-sm font-bold text-[#F8FAFC]">
               <Terminal className="w-4 h-4 text-[var(--pckal-terminal-emerald)]" />
@@ -172,6 +171,7 @@ export function SqlLogDrawer() {
               <button
                 key={op}
                 type="button"
+                aria-pressed={crudFilter === op}
                 onClick={() => setCrudFilter(op)}
                 className={`px-2.5 py-1 rounded-full text-[10px] font-semibold ring-1 transition ${
                   crudFilter === op

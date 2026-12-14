@@ -71,7 +71,7 @@ export function WorkspaceTabs({ workspace }: { workspace: WorkspaceKind }) {
               to={tab.to}
               end={tab.end}
               className={({ isActive }) =>
-                `flex items-center gap-1.5 pb-2.5 text-sm font-medium flex-none border-b-2 transition-colors whitespace-nowrap ${
+                `flex items-center gap-1.5 pb-2.5 text-sm font-medium flex-none border-b-2 transition-colors whitespace-nowrap focus-visible:outline-offset-[-2px] ${
                   isActive
                     ? 'text-[var(--pckal-accent-text)] border-[#9929EA]'
                     : 'text-[var(--pckal-text-muted)] border-transparent hover:text-[var(--pckal-text-primary)]'

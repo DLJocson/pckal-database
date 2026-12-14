@@ -6,16 +6,17 @@
 */
 
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Search, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatPHP, productDisplayName } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
+import { ActiveFilterBar, type ActiveFilterChip } from '../../components/ui/ActiveFilterBar';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
 import { StatusBadge, StockBadge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
-import type { AdminListingDto } from '../../types/api.types';
+import type { AdminListingDto, AdminProductDto, AdminVendorDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
 import { getInputClassName, SelectField, SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
@@ -28,9 +29,224 @@ interface ListingForm {
 
 const STATUS_FILTERS = ['all', 'active', 'inactive', 'discontinued'] as const;
 
+interface CreateListingForm {
+  vendorId: string;
+  productId: string;
+  vendorSku: string;
+  price: string;
+  status: 'active' | 'inactive' | 'discontinued';
+  quantityOnHand: string;
+  lowStockThreshold: string;
+}
+
+const EMPTY_CREATE_FORM: CreateListingForm = {
+  vendorId: '',
+  productId: '',
+  vendorSku: '',
+  price: '',
+  status: 'active',
+  quantityOnHand: '',
+  lowStockThreshold: '',
+};
+
+function CreateListingModal({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const vendors = useApi(() => (open ? adminApi.vendors.list() : Promise.resolve([])), [open]);
+  const products = useApi(() => (open ? adminApi.products.list() : Promise.resolve([])), [open]);
+  const [form, setForm] = useState<CreateListingForm>(EMPTY_CREATE_FORM);
+  const [initialForm, setInitialForm] = useState<CreateListingForm>(EMPTY_CREATE_FORM);
+  const { pending: busy, run } = useFormSubmit();
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
+  const optionsError = vendors.error ?? products.error;
+
+  const reset = () => {
+    setForm(EMPTY_CREATE_FORM);
+    setInitialForm(EMPTY_CREATE_FORM);
+    setError(null);
+    setFieldErrors({});
+  };
+
+  const handleClose = () => {
+    reset();
+    onClose();
+  };
+
+  const handleSubmit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    setError(null);
+    setFieldErrors({});
+    const next: Record<string, string> = {};
+    const vendorId = Number(form.vendorId);
+    const productId = Number(form.productId);
+    const price = Number(form.price);
+    const qty = form.quantityOnHand.trim() === '' ? undefined : Number(form.quantityOnHand);
+    const threshold = form.lowStockThreshold.trim() === '' ? undefined : Number(form.lowStockThreshold);
+    if (!Number.isInteger(vendorId) || vendorId <= 0) next.vendorId = 'Select a vendor.';
+    if (!Number.isInteger(productId) || productId <= 0) next.productId = 'Select a product.';
+    if (!form.vendorSku.trim()) next.vendorSku = 'Vendor SKU is required.';
+    if (!Number.isFinite(price) || price <= 0) next.price = 'Price must be positive.';
+    if (qty !== undefined && (!Number.isInteger(qty) || qty < 0)) next.quantityOnHand = 'Must be a whole number ≥ 0.';
+    if (threshold !== undefined && (!Number.isInteger(threshold) || threshold < 0))
+      next.lowStockThreshold = 'Must be a whole number ≥ 0.';
+    if (Object.keys(next).length > 0) {
+      setFieldErrors(next);
+      setError(Object.values(next)[0]);
+      return;
+    }
+
+    await run(async () => {
+      try {
+        await adminApi.listings.create({
+          vendorId,
+          productId,
+          vendorSku: form.vendorSku.trim(),
+          price,
+          status: form.status,
+          quantityOnHand: qty,
+          lowStockThreshold: threshold,
+        });
+        showToast('success', 'Listing created.');
+        handleClose();
+        onCreated();
+      } catch (err) {
+        const parsed = extractApiFormErrors(err, 'Could not create listing.');
+        setError(parsed.summary);
+        setFieldErrors(parsed.fieldErrors);
+      }
+    });
+  };
+
+  const vendorOptions = (vendors.data ?? []) as AdminVendorDto[];
+  const productOptions = (products.data ?? []) as AdminProductDto[];
+
+  return (
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="New listing"
+      dirty={isDirty}
+      width="max-w-lg"
+      footer={
+        <>
+          <button type="button" onClick={handleClose} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
+            Cancel
+          </button>
+          <SubmitButton form="admin-listing-create-form" pending={busy} pendingLabel="Creating…">
+            Create listing
+          </SubmitButton>
+        </>
+      }
+    >
+      <form id="admin-listing-create-form" onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="text-xs text-[var(--pckal-text-muted)] flex flex-wrap items-center gap-2">
+          <span>Creates a Vendor_Products row plus its Inventory record.</span>
+          <DbBadge obj="Vendor_Products" />
+          <DbBadge obj="Inventory" />
+        </div>
+        {optionsError ? (
+          <ErrorState error={optionsError} onRetry={() => { vendors.refetch(); products.refetch(); }} />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <SelectField
+              label="Vendor"
+              required
+              value={form.vendorId}
+              onChange={(e) => setForm({ ...form, vendorId: e.target.value })}
+              error={fieldErrors.vendorId}
+            >
+              <option value="">{vendors.loading ? 'Loading vendors…' : 'Select vendor…'}</option>
+              {vendorOptions.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.storeName} (@{v.ownerUsername})
+                </option>
+              ))}
+            </SelectField>
+            <SelectField
+              label="Product"
+              required
+              value={form.productId}
+              onChange={(e) => setForm({ ...form, productId: e.target.value })}
+              error={fieldErrors.productId}
+            >
+              <option value="">{products.loading ? 'Loading products…' : 'Select product…'}</option>
+              {productOptions.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.brand} {p.name}
+                </option>
+              ))}
+            </SelectField>
+            <TextInputField
+              label="Vendor SKU"
+              required
+              mono
+              value={form.vendorSku}
+              onChange={(e) => setForm({ ...form, vendorSku: e.target.value })}
+              error={fieldErrors.vendorSku}
+            />
+            <TextInputField
+              label="Regular price (₱)"
+              required
+              type="number"
+              min="0.01"
+              step="0.01"
+              mono
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              error={fieldErrors.price}
+            />
+            <SelectField
+              label="Status"
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value as CreateListingForm['status'] })}
+              error={fieldErrors.status}
+            >
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="discontinued">Discontinued</option>
+            </SelectField>
+            <TextInputField
+              label="Quantity on hand"
+              type="number"
+              min="0"
+              step="1"
+              mono
+              value={form.quantityOnHand}
+              onChange={(e) => setForm({ ...form, quantityOnHand: e.target.value })}
+              error={fieldErrors.quantityOnHand}
+            />
+            <TextInputField
+              label="Low-stock threshold"
+              type="number"
+              min="0"
+              step="1"
+              mono
+              value={form.lowStockThreshold}
+              onChange={(e) => setForm({ ...form, lowStockThreshold: e.target.value })}
+              error={fieldErrors.lowStockThreshold}
+              containerClassName="sm:col-span-2"
+            />
+          </div>
+        )}
+        <FormErrorSummary error={error} />
+      </form>
+    </Modal>
+  );
+}
+
 export function AdminListingsPage() {
   const listings = useApi(() => adminApi.listings.list(), []);
   const [editing, setEditing] = useState<AdminListingDto | null>(null);
+  const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<AdminListingDto | null>(null);
   const [form, setForm] = useState<ListingForm | null>(null);
   const [initialForm, setInitialForm] = useState<ListingForm | null>(null);
@@ -159,12 +375,28 @@ export function AdminListingsPage() {
       },
       {
         key: 'price',
-        header: 'Regular price',
+        header: 'Price',
         align: 'right',
         numeric: true,
         sortable: true,
-        sortValue: (l) => l.price,
-        render: (l) => <span className="font-semibold text-[var(--pckal-gold-text)]">{formatPHP(l.price)}</span>,
+        sortValue: (l) => l.effectivePrice ?? l.price,
+        render: (l) => (
+          <div className="text-right">
+            {l.hasPromotion && l.effectivePrice != null ? (
+              <>
+                <div className="font-semibold font-mono tabular-nums text-[var(--pckal-gold-text)]">
+                  {formatPHP(l.effectivePrice)}
+                </div>
+                <div className="text-[10px] font-mono tabular-nums text-[var(--pckal-text-muted)] line-through">
+                  {formatPHP(l.price)}
+                  {l.discountPerUnit != null && l.discountPerUnit > 0 && ` (−${formatPHP(l.discountPerUnit)})`}
+                </div>
+              </>
+            ) : (
+              <span className="font-semibold text-[var(--pckal-gold-text)]">{formatPHP(l.price)}</span>
+            )}
+          </div>
+        ),
       },
       {
         key: 'status',
@@ -210,6 +442,22 @@ export function AdminListingsPage() {
     ],
     [],
   );
+
+  const activeFilters: ActiveFilterChip[] = [];
+  if (vendorFilter) {
+    activeFilters.push({ key: 'vendor', label: `Vendor: ${vendorFilter}`, onClear: () => setVendorFilter('') });
+  }
+  if (statusFilter !== 'all') {
+    activeFilters.push({ key: 'status', label: `Status: ${statusFilter}`, onClear: () => setStatusFilter('all') });
+  }
+  if (search.trim()) {
+    activeFilters.push({ key: 'search', label: `Search: "${search.trim()}"`, onClear: () => setSearch('') });
+  }
+  const clearFilters = () => {
+    setVendorFilter('');
+    setStatusFilter('all');
+    setSearch('');
+  };
 
   return (
     <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
@@ -260,21 +508,40 @@ export function AdminListingsPage() {
           </div>
         </div>
 
-        <div className="relative w-full md:w-64">
-          <Search
-            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pckal-text-muted)]"
-            aria-hidden="true"
-          />
-          <input
-            type="search"
-            aria-label="Search listings"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product, SKU, vendor…"
-            className={getInputClassName({ className: '!pl-8 !py-1.5 !text-xs' })}
-          />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-[#9929EA] text-white hover:bg-[#8a1fd4]"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>New listing</span>
+          </button>
+          <div className="relative w-full md:w-64">
+            <Search
+              className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pckal-text-muted)]"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              aria-label="Search listings"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search product, SKU, vendor…"
+              className={getInputClassName({ className: '!pl-8 !py-1.5 !text-xs' })}
+            />
+          </div>
         </div>
       </div>
+
+      <ActiveFilterBar
+        filters={activeFilters}
+        onClearAll={clearFilters}
+        showingCount={rows.length}
+        totalCount={allListings.length}
+        itemLabel="listings"
+        className="mb-4"
+      />
 
       {listings.error ? (
         <ErrorState error={listings.error} onRetry={listings.refetch} />
@@ -302,7 +569,9 @@ export function AdminListingsPage() {
                 <StatusBadge status={l.status} />
               </div>
               <div className="flex items-center justify-between">
-                <span className="font-mono font-semibold text-[var(--pckal-gold-text)]">{formatPHP(l.price)}</span>
+                <span className="font-mono font-semibold text-[var(--pckal-gold-text)]">
+                  {l.hasPromotion && l.effectivePrice != null ? formatPHP(l.effectivePrice) : formatPHP(l.price)}
+                </span>
                 <StockBadge qty={l.quantityOnHand} threshold={l.lowStockThreshold} />
               </div>
               <div className="flex justify-end gap-2">
@@ -400,6 +669,12 @@ export function AdminListingsPage() {
           </form>
         )}
       </Modal>
+
+      <CreateListingModal
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={listings.refetch}
+      />
 
       <ConfirmModal
         open={deleting !== null}

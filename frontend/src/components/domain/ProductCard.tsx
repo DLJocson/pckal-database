@@ -6,7 +6,7 @@
 */
 
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Box, Check, Cpu, Monitor, Tag } from 'lucide-react';
 import type { ProductDto } from '../../types/api.types';
 import { formatPHP, specChip } from '../../api/dto-mappers';
@@ -32,6 +32,7 @@ export function ProductCard({
   compare?: ProductCardCompareConfig;
   footerAction?: ReactNode;
 }) {
+  const location = useLocation();
   const best = product.offers[0];
   const hasPromo = Boolean(best?.hasPromotion);
   const totalStock = product.offers.reduce((s, o) => s + o.quantityOnHand, 0);
@@ -40,6 +41,8 @@ export function ProductCard({
     product.brand && product.name.toLowerCase().startsWith(product.brand.toLowerCase())
       ? product.name
       : `${product.brand} ${product.name}`.trim();
+  const linkState =
+    location.pathname === '/catalog' ? { backTo: `${location.pathname}${location.search}` } : undefined;
 
   return (
     <article className="relative pckal-card-hover h-full text-left bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] hover:ring-[#9929EA]/50 focus-within:ring-2 focus-within:ring-[#9929EA] overflow-hidden group flex flex-col">
@@ -87,6 +90,7 @@ export function ProductCard({
         <h3 className="text-sm font-semibold text-[var(--pckal-text-primary)] leading-snug">
           <Link
             to={`/products/${product.id}`}
+            state={linkState}
             className="hover:text-[var(--pckal-accent-text)] focus:outline-none after:content-[''] after:absolute after:inset-0 after:z-[1]"
           >
             {displayName}
@@ -113,9 +117,15 @@ export function ProductCard({
         <div className="mt-2.5 flex items-end justify-between gap-2">
           <div className="min-w-0">
             {hasPromo && best && (
-              <div className="text-[11px] text-[var(--pckal-text-muted)] line-through">{formatPHP(best.regularPrice)}</div>
+              <div className="text-[11px] font-mono tabular-nums text-[var(--pckal-text-muted)] line-through">
+                {formatPHP(best.regularPrice)}
+              </div>
             )}
-            <div className={`text-[15px] font-bold ${hasPromo ? 'text-[var(--pckal-gold-text)]' : 'text-[var(--pckal-text-primary)]'}`}>
+            <div
+              className={`text-[15px] font-bold font-mono tabular-nums ${
+                hasPromo ? 'text-[var(--pckal-gold-text)]' : 'text-[var(--pckal-text-primary)]'
+              }`}
+            >
               {best ? formatPHP(best.effectivePrice) : '—'}
             </div>
             <div className="text-[10px] text-[var(--pckal-text-muted)] truncate">
