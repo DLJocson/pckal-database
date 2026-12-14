@@ -27,6 +27,7 @@ import type {
   ReportName,
   ReportResult,
   ReviewDto,
+  ShipmentDto,
   StorefrontDto,
   VendorListingDto,
   VendorOrderDto,
@@ -164,7 +165,7 @@ export const vendorApi = {
     },
   ) => api.post<void>(`/vendor/orders/${vendorOrderId}/status`, body),
   shipments: (vendorOrderId: number) =>
-    api.get<Record<string, unknown>[]>(`/vendor/orders/${vendorOrderId}/shipments`),
+    api.get<ShipmentDto[]>(`/vendor/orders/${vendorOrderId}/shipments`),
   updateShipment: (
     vendorOrderId: number,
     shipmentId: number,
@@ -173,7 +174,7 @@ export const vendorApi = {
       trackingNumber?: string | null;
       status?: 'pending' | 'packed' | 'shipped' | 'delivered' | 'returned' | 'cancelled';
     },
-  ) => api.patch<Record<string, unknown>>(`/vendor/orders/${vendorOrderId}/shipments/${shipmentId}`, body),
+  ) => api.patch<ShipmentDto>(`/vendor/orders/${vendorOrderId}/shipments/${shipmentId}`, body),
 
   promotions: () => api.get<VendorPromotionDto[]>('/vendor/promotions'),
   createPromotion: (body: {

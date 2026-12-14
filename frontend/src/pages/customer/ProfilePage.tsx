@@ -1,18 +1,26 @@
 /*
     File: frontend/src/pages/customer/ProfilePage.tsx
     Target Object(s): GET/PATCH /api/users/me
-    Description: Customer profile page for editing full name, email, phone, and address via PATCH /api/users/me, plus an optional password-change section (currentPassword + newPassword).
+    Description: Narrow single-card profile layout with heading inside the primary card, address textarea, role/status badges, and separate password-change card with visibility toggles.
     Prerequisites: frontend/src/context/AuthContext.tsx refreshUser, usersApi.updateMe, theme/tokens.css
 */
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usersApi } from '../../api/api-endpoints';
 import { showToast } from '../../components/ui/Toast';
 import { RoleBadge, StatusBadge } from '../../components/ui/StatusBadge';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { extractApiFormErrors, FormErrorSummary, FormSuccessBanner } from '../../components/ui/FieldError';
-import { SubmitButton, TextInputField, useFormSubmit } from '../../components/ui/FormField';
+import {
+  FormField,
+  getInputClassName,
+  SubmitButton,
+  TextareaField,
+  TextInputField,
+  useFormSubmit,
+} from '../../components/ui/FormField';
 
 export function ProfilePage() {
   const { user, refreshUser } = useAuth();
@@ -22,6 +30,9 @@ export function ProfilePage() {
   const [address, setAddress] = useState(user?.address ?? '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+
   const profileSubmit = useFormSubmit();
   const passwordSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
@@ -86,19 +97,25 @@ export function ProfilePage() {
   if (!user) return null;
 
   return (
-    <div className="pckal-view-enter max-w-2xl mx-auto px-4 lg:px-6 py-6">
-      <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight mb-1">Profile</h1>
-      <div className="flex items-center gap-2 mb-5 text-xs text-[var(--pckal-text-muted)] flex-wrap">
-        <span className="font-mono">@{user.username}</span>
-        <StatusBadge status={user.status} />
-        {user.roles.map((r) => (
-          <RoleBadge key={r} role={r} />
-        ))}
-        <DbBadge obj="Users" />
-      </div>
+    <div className="pckal-view-enter max-w-xl mx-auto px-4 lg:px-6 py-6 space-y-5">
+      <form
+        onSubmit={handleProfile}
+        className="bg-[var(--pckal-surface-1)] rounded-xl ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4"
+      >
+        <div className="pb-3.5 border-b border-[var(--pckal-border-1)]">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Account profile</h1>
+            <DbBadge obj="Users" />
+          </div>
+          <div className="flex items-center gap-2 mt-2 text-xs text-[var(--pckal-text-muted)] flex-wrap">
+            <span className="font-mono">@{user.username}</span>
+            <StatusBadge status={user.status} />
+            {user.roles.map((r) => (
+              <RoleBadge key={r} role={r} />
+            ))}
+          </div>
+        </div>
 
-      <form onSubmit={handleProfile} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4">
-        <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">Account details</div>
         <TextInputField
           id="fullName"
           label="Full name"
@@ -107,16 +124,17 @@ export function ProfilePage() {
           onChange={(e) => setFullName(e.target.value)}
           error={fieldErrors.fullName}
         />
-        <TextInputField
-          id="email"
-          label="Email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={fieldErrors.email}
-        />
+
         <div className="grid sm:grid-cols-2 gap-4">
+          <TextInputField
+            id="email"
+            label="Email"
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={fieldErrors.email}
+          />
           <TextInputField
             id="phone"
             label="Phone"
@@ -125,15 +143,19 @@ export function ProfilePage() {
             placeholder="+63 …"
             error={fieldErrors.phone}
           />
-          <TextInputField
-            id="address"
-            label="Address"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Used to prefill checkout"
-            error={fieldErrors.address}
-          />
         </div>
+
+        <TextareaField
+          id="address"
+          label="Default shipping address"
+          rows={2}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="Street, barangay, city, province, postal code"
+          hint="Used to prefill checkout shipping details."
+          error={fieldErrors.address}
+        />
+
         <SubmitButton pending={profileSubmit.pending} pendingLabel="Saving…" size="sm">
           Save profile
         </SubmitButton>
@@ -141,29 +163,81 @@ export function ProfilePage() {
         <FormErrorSummary error={error} />
       </form>
 
-      <form onSubmit={handlePassword} className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4 mt-5">
-        <div className="text-xs font-semibold text-[var(--pckal-text-secondary)]">Change password</div>
-        <TextInputField
-          id="currentPassword"
-          label="Current password"
-          type="password"
-          required
-          autoComplete="current-password"
-          value={currentPassword}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-          error={pwFieldErrors.currentPassword}
-        />
-        <TextInputField
+      <form
+        onSubmit={handlePassword}
+        className="bg-[var(--pckal-surface-1)] rounded-xl ring-1 ring-[var(--pckal-border-1)] p-5 space-y-4"
+      >
+        <h2 className="text-sm font-semibold text-[var(--pckal-text-primary)]">Change password</h2>
+
+        <FormField id="currentPassword" label="Current password" required error={pwFieldErrors.currentPassword}>
+          {({ id, describedBy, invalid }) => (
+            <div className="relative">
+              <input
+                id={id}
+                type={showCurrentPassword ? 'text' : 'password'}
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                className={getInputClassName({ invalid, className: 'pr-10' })}
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPassword((s) => !s)}
+                aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
+                aria-pressed={showCurrentPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)]"
+              >
+                {showCurrentPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+        </FormField>
+
+        <FormField
           id="newPassword"
           label="New password"
-          type="password"
           required
-          minLength={8}
-          autoComplete="new-password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
+          hint="Minimum 8 characters."
           error={pwFieldErrors.newPassword}
-        />
+        >
+          {({ id, describedBy, invalid }) => (
+            <div className="relative">
+              <input
+                id={id}
+                type={showNewPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                className={getInputClassName({ invalid, className: 'pr-10' })}
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((s) => !s)}
+                aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+                aria-pressed={showNewPassword}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-[var(--pckal-text-muted)] hover:text-[var(--pckal-text-primary)]"
+              >
+                {showNewPassword ? (
+                  <EyeOff className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="w-4 h-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          )}
+        </FormField>
+
         <SubmitButton pending={passwordSubmit.pending} pendingLabel="Updating…" variant="secondary" size="sm">
           Update password
         </SubmitButton>

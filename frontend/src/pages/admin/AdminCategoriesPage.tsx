@@ -1,16 +1,17 @@
 /*
     File: frontend/src/pages/admin/AdminCategoriesPage.tsx
     Target Object(s): GET/POST/PATCH/DELETE /api/admin/categories
-    Description: Admin category management — hierarchical table (parent › child) with product counts; create/edit modal with parent-category select; delete confirmation. Backend enforces cycle prevention.
+    Description: Admin category management (max-w-[1200px]) — recursive hierarchical list supporting arbitrary depth, #ID badges, Root category pills, descendant-excluding parent select, and safe delete confirmation.
     Prerequisites: frontend/src/api/api-endpoints.ts adminApi.categories, Modal.tsx
 */
 
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { FolderTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
 import { EmptyState, ErrorState, SkeletonRows } from '../../components/ui/EmptyState';
+import { Badge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
 import type { AdminCategoryDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
@@ -25,6 +26,91 @@ interface CategoryForm {
 
 const EMPTY: CategoryForm = { name: '', parentId: null, description: '' };
 
+function CategoryBranch({
+  category,
+  depth,
+  childrenMap,
+  onEdit,
+  onDelete,
+}: {
+  category: AdminCategoryDto;
+  depth: number;
+  childrenMap: Map<number, AdminCategoryDto[]>;
+  onEdit: (c: AdminCategoryDto) => void;
+  onDelete: (c: AdminCategoryDto) => void;
+}) {
+  const children = childrenMap.get(category.id) ?? [];
+  const isRoot = depth === 0;
+
+  return (
+    <div>
+      <div
+        className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--pckal-hover)] border-t border-[var(--pckal-border-1)] first:border-t-0"
+        style={{ paddingLeft: `${1 + depth * 1.5}rem` }}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {!isRoot && (
+              <span className="text-[var(--pckal-text-muted)] font-mono text-xs" aria-hidden="true">
+                ↳
+              </span>
+            )}
+            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--pckal-surface-2)] text-[var(--pckal-text-muted)] ring-1 ring-[var(--pckal-border-1)]">
+              #{category.id}
+            </span>
+            <span className={`${isRoot ? 'text-sm font-semibold' : 'text-xs font-medium'} text-[var(--pckal-text-primary)]`}>
+              {category.name}
+            </span>
+            {isRoot ? (
+              <Badge tone="indigo">Root category</Badge>
+            ) : (
+              category.parentName && (
+                <span className="text-[10px] text-[var(--pckal-text-muted)]">in {category.parentName}</span>
+              )
+            )}
+            <span className="text-[11px] font-mono tabular-nums text-[var(--pckal-text-muted)]">
+              {category.productCount} {category.productCount === 1 ? 'product' : 'products'}
+            </span>
+          </div>
+          {category.description && (
+            <div className="text-[11px] text-[var(--pckal-text-muted)] mt-0.5">{category.description}</div>
+          )}
+        </div>
+
+        <div className="inline-flex gap-1 flex-none">
+          <button
+            type="button"
+            onClick={() => onEdit(category)}
+            className="p-1.5 rounded hover:bg-[var(--pckal-surface-2)] text-[var(--pckal-text-muted)]"
+            aria-label={`Edit category ${category.name}`}
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onDelete(category)}
+            className="p-1.5 rounded hover:bg-[var(--pckal-surface-2)] text-[var(--pckal-danger-text)]"
+            aria-label={`Delete category ${category.name}`}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {children.map((child) => (
+        <CategoryBranch
+          key={child.id}
+          category={child}
+          depth={depth + 1}
+          childrenMap={childrenMap}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function AdminCategoriesPage() {
   const categories = useApi(() => adminApi.categories.list(), []);
   const [editing, setEditing] = useState<AdminCategoryDto | null>(null);
@@ -37,15 +123,14 @@ export function AdminCategoriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const allCategories = categories.data ?? [];
+
   const parentOptions = useMemo(() => {
-    const all = categories.data ?? [];
-    // When editing, exclude the category itself and its descendants from parent choices
-    // (the backend rejects cycles anyway; this just avoids obvious bad picks).
     const blocked = new Set<number>();
     if (editing) {
       blocked.add(editing.id);
       const byParent = new Map<number | null, AdminCategoryDto[]>();
-      for (const c of all) {
+      for (const c of allCategories) {
         const list = byParent.get(c.parentId) ?? [];
         list.push(c);
         byParent.set(c.parentId, list);
@@ -61,14 +146,13 @@ export function AdminCategoriesPage() {
         }
       }
     }
-    return all.filter((c) => !blocked.has(c.id));
-  }, [categories.data, editing]);
+    return allCategories.filter((c) => !blocked.has(c.id));
+  }, [allCategories, editing]);
 
   const { roots, childrenMap } = useMemo(() => {
-    const all = categories.data ?? [];
-    const rootList = all.filter((c) => c.parentId === null);
+    const rootList = allCategories.filter((c) => c.parentId === null);
     const map = new Map<number, AdminCategoryDto[]>();
-    for (const c of all) {
+    for (const c of allCategories) {
       if (c.parentId !== null) {
         const list = map.get(c.parentId) ?? [];
         list.push(c);
@@ -76,7 +160,7 @@ export function AdminCategoriesPage() {
       }
     }
     return { roots: rootList, childrenMap: map };
-  }, [categories.data]);
+  }, [allCategories]);
 
   const openCreate = () => {
     setEditing(null);
@@ -152,17 +236,23 @@ export function AdminCategoriesPage() {
   };
 
   return (
-    <div className="pckal-view-enter max-w-[1000px] mx-auto px-4 lg:px-6 py-6">
-      <div className="flex items-center justify-between mb-5">
+    <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
+      <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div>
           <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Categories</h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
-            <span>Product taxonomy — top-level groups with optional subcategories.</span>
+            <span>
+              Product taxonomy — {roots.length} root categories, {allCategories.length} total nodes.
+            </span>
             <DbBadge obj="Categories" />
           </p>
         </div>
-        <button onClick={openCreate} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]">
-          <Plus className="w-4 h-4" /> New category
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]"
+        >
+          <Plus className="w-4 h-4" aria-hidden="true" /> New category
         </button>
       </div>
 
@@ -173,55 +263,41 @@ export function AdminCategoriesPage() {
       ) : roots.length === 0 ? (
         <EmptyState title="No categories" />
       ) : (
-        <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden divide-y divide-[var(--pckal-border-1)]">
-          {roots.map((root) => (
-            <div key={root.id}>
-              <div className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--pckal-hover)]">
-                <div>
-                  <span className="text-sm font-semibold text-[var(--pckal-text-primary)]">{root.name}</span>
-                  <span className="text-[11px] text-[var(--pckal-text-muted)] ml-2">{root.productCount} product(s)</span>
-                  {root.description && <div className="text-[11px] text-[var(--pckal-text-muted)] mt-0.5">{root.description}</div>}
-                </div>
-                <div className="inline-flex gap-1 flex-none">
-                  <button onClick={() => openEdit(root)} className="p-1.5 rounded hover:bg-[var(--pckal-surface-2)] text-[var(--pckal-text-muted)]" aria-label="Edit category">
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button onClick={() => setDeleting(root)} className="p-1.5 rounded hover:bg-[var(--pckal-surface-2)] text-[var(--pckal-danger-text)]" aria-label="Delete category">
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-              {(childrenMap.get(root.id) ?? []).map((child) => (
-                <div key={child.id} className="px-4 py-2.5 pl-10 flex items-center justify-between gap-3 border-t border-[var(--pckal-border-1)] hover:bg-[var(--pckal-hover)]">
-                  <div>
-                    <span className="text-xs text-[var(--pckal-text-secondary)]">↳ {child.name}</span>
-                    <span className="text-[10px] text-[var(--pckal-text-muted)] ml-2">{child.productCount} product(s)</span>
-                    {child.description && <div className="text-[10px] text-[var(--pckal-text-muted)] mt-0.5">{child.description}</div>}
-                  </div>
-                  <div className="inline-flex gap-1 flex-none">
-                    <button onClick={() => openEdit(child)} className="p-1.5 rounded hover:bg-[var(--pckal-surface-2)] text-[var(--pckal-text-muted)]" aria-label="Edit category">
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => setDeleting(child)} className="p-1.5 rounded hover:bg-[var(--pckal-surface-2)] text-[var(--pckal-danger-text)]" aria-label="Delete category">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
+        <div className="bg-[var(--pckal-surface-1)] rounded-lg ring-1 ring-[var(--pckal-border-1)] overflow-hidden">
+          <div className="px-4 py-2.5 bg-[var(--pckal-surface-2)] border-b border-[var(--pckal-border-1)] flex items-center gap-2 text-xs font-semibold text-[var(--pckal-text-muted)]">
+            <FolderTree className="w-3.5 h-3.5 text-[var(--pckal-accent-text)]" aria-hidden="true" />
+            <span>Category hierarchy</span>
+          </div>
+          <div className="divide-y divide-[var(--pckal-border-1)]">
+            {roots.map((root) => (
+              <CategoryBranch
+                key={root.id}
+                category={root}
+                depth={0}
+                childrenMap={childrenMap}
+                onEdit={openEdit}
+                onDelete={setDeleting}
+              />
+            ))}
+          </div>
         </div>
       )}
 
       <Modal
         open={creating}
         onClose={() => setCreating(false)}
-        title={editing ? `Edit category — ${editing.name}` : 'New category'}
+        title={editing ? `Edit category #${editing.id} — ${editing.name}` : 'New category'}
         dirty={isDirty}
         width="max-w-md"
         footer={
           <>
-            <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">Cancel</button>
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]"
+            >
+              Cancel
+            </button>
             <SubmitButton form="category-form" pending={saveSubmit.pending} pendingLabel="Saving…">
               {editing ? 'Save changes' : 'Create category'}
             </SubmitButton>
@@ -240,11 +316,14 @@ export function AdminCategoriesPage() {
             label="Parent category"
             value={form.parentId ?? ''}
             onChange={(e) => setForm({ ...form, parentId: e.target.value ? Number(e.target.value) : null })}
+            hint="Descendant categories are excluded to prevent hierarchy cycles."
             error={fieldErrors.parentId}
           >
-            <option value="">— Top level —</option>
+            <option value="">— Root category (top level) —</option>
             {parentOptions.map((c) => (
-              <option key={c.id} value={c.id}>{c.parentName ? `${c.parentName} › ${c.name}` : c.name}</option>
+              <option key={c.id} value={c.id}>
+                #{c.id} · {c.parentName ? `${c.parentName} › ${c.name}` : c.name}
+              </option>
             ))}
           </SelectField>
           <TextInputField
@@ -264,7 +343,8 @@ export function AdminCategoriesPage() {
         title="Delete category"
         message={
           <>
-            Delete <span className="font-medium">{deleting?.name}</span>? Fails if it has child categories or products.
+            Delete <span className="font-medium">{deleting?.name}</span> (#{deleting?.id})? Fails if it has child
+            categories or products.
           </>
         }
         confirmLabel="Delete"

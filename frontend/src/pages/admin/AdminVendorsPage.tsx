@@ -1,12 +1,12 @@
 /*
     File: frontend/src/pages/admin/AdminVendorsPage.tsx
     Target Object(s): GET/POST/PATCH/DELETE /api/admin/vendors, GET /api/admin/users (owner picker)
-    Description: Admin vendor management — DataTable of stores with owner, status, and listing count; create/edit modal using shared form primitives; ConfirmModal delete confirmation.
+    Description: Admin vendor management (max-w-[1200px]) — DataTable of stores with quick Suspend/Activate actions, owner association guidance, listing counts, search/status filters, and safe delete confirmation.
     Prerequisites: frontend/src/api/api-endpoints.ts adminApi.vendors/users, DataTable.tsx, Modal.tsx, FormField.tsx, StatusBadge.tsx
 */
 
 import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Info, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { adminApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDate } from '../../api/dto-mappers';
@@ -18,7 +18,14 @@ import { showToast, toastError } from '../../components/ui/Toast';
 import type { AdminVendorDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
-import { SelectField, SubmitButton, TextareaField, TextInputField, useFormSubmit } from '../../components/ui/FormField';
+import {
+  getInputClassName,
+  SelectField,
+  SubmitButton,
+  TextareaField,
+  TextInputField,
+  useFormSubmit,
+} from '../../components/ui/FormField';
 
 interface VendorForm {
   userId: number | null;
@@ -39,6 +46,8 @@ export function AdminVendorsPage() {
   const [deleting, setDeleting] = useState<AdminVendorDto | null>(null);
   const [form, setForm] = useState<VendorForm>(EMPTY);
   const [initialForm, setInitialForm] = useState<VendorForm>(EMPTY);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
   const saveSubmit = useFormSubmit();
   const deleteSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +60,22 @@ export function AdminVendorsPage() {
     () => (users.data ?? []).filter((u) => !vendorUserIds.has(u.id) || editing?.userId === u.id),
     [users.data, vendorUserIds, editing],
   );
+  const selectedOwner = useMemo(
+    () => (users.data ?? []).find((u) => u.id === form.userId) ?? null,
+    [users.data, form.userId],
+  );
+
+  const filteredVendors = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (vendors.data ?? []).filter((v) => {
+      if (!q) return true;
+      return (
+        v.storeName.toLowerCase().includes(q) ||
+        v.ownerUsername.toLowerCase().includes(q) ||
+        v.ownerEmail.toLowerCase().includes(q)
+      );
+    });
+  }, [vendors.data, search]);
 
   const openCreate = () => {
     setEditing(null);
@@ -76,6 +101,21 @@ export function AdminVendorsPage() {
     setError(null);
     setFieldErrors({});
     setCreating(true);
+  };
+
+  const handleQuickStatus = async (v: AdminVendorDto) => {
+    if (togglingId === v.id) return;
+    const nextStatus = v.status === 'active' ? 'suspended' : 'active';
+    setTogglingId(v.id);
+    try {
+      await adminApi.vendors.update(v.id, { status: nextStatus });
+      showToast('success', `${v.storeName} is now ${nextStatus}.`);
+      vendors.refetch();
+    } catch (err) {
+      toastError(err, 'Could not update vendor status.');
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleSubmit = async (ev: FormEvent) => {
@@ -158,7 +198,7 @@ export function AdminVendorsPage() {
         sortValue: (v) => v.ownerUsername,
         render: (v) => (
           <div>
-            <div className="text-[var(--pckal-text-secondary)]">{v.ownerUsername}</div>
+            <div className="text-[var(--pckal-text-secondary)]">@{v.ownerUsername}</div>
             <div className="text-[10px] text-[var(--pckal-text-muted)]">{v.ownerEmail}</div>
           </div>
         ),
@@ -190,38 +230,51 @@ export function AdminVendorsPage() {
         key: 'actions',
         header: 'Actions',
         align: 'right',
-        render: (v) => (
-          <div className="inline-flex gap-1">
-            <button
-              type="button"
-              onClick={() => openEdit(v)}
-              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]"
-              aria-label={`Edit vendor ${v.storeName}`}
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeleting(v)}
-              className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-danger-text)]"
-              aria-label={`Delete vendor ${v.storeName}`}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ),
+        render: (v) => {
+          const busy = togglingId === v.id;
+          return (
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleQuickStatus(v)}
+                className={`px-2 py-1 rounded text-[11px] font-medium ring-1 transition-colors disabled:opacity-45 ${
+                  v.status === 'active'
+                    ? 'ring-[var(--pckal-rose-ring)] text-[var(--pckal-danger-text)] hover:bg-[var(--pckal-rose-bg)]'
+                    : 'ring-[var(--pckal-emerald-ring)] bg-[var(--pckal-emerald-bg)] text-[var(--pckal-emerald-text)]'
+                }`}
+              >
+                {busy ? 'Saving…' : v.status === 'active' ? 'Suspend' : 'Activate'}
+              </button>
+              <button
+                type="button"
+                onClick={() => openEdit(v)}
+                className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-text-muted)]"
+                aria-label={`Edit vendor ${v.storeName}`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleting(v)}
+                className="p-1.5 rounded hover:bg-[var(--pckal-hover)] text-[var(--pckal-danger-text)]"
+                aria-label={`Delete vendor ${v.storeName}`}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        },
       },
     ],
-    [],
+    [togglingId],
   );
 
   return (
-    <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
-      <div className="flex items-center justify-between mb-5">
+    <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
+      <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
-            Vendors
-          </h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Vendors</h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
             <span>Storefront accounts and their status.</span>
             <DbBadge obj="Vendors" />
@@ -232,8 +285,25 @@ export function AdminVendorsPage() {
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]"
         >
-          <Plus className="w-4 h-4" /> New vendor
+          <Plus className="w-4 h-4" aria-hidden="true" /> New vendor
         </button>
+      </div>
+
+      <div className="mb-4 flex justify-end">
+        <div className="relative w-full sm:w-72">
+          <Search
+            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pckal-text-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search vendors"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search store name or owner…"
+            className={getInputClassName({ className: '!pl-8 !py-1.5 !text-xs' })}
+          />
+        </div>
       </div>
 
       {vendors.error ? (
@@ -241,12 +311,42 @@ export function AdminVendorsPage() {
       ) : (
         <DataTable
           columns={columns}
-          rows={vendors.data ?? []}
+          rows={filteredVendors}
           loading={vendors.loading}
           caption="Platform vendors"
-          minWidthClass="min-w-[860px]"
+          minWidthClass="min-w-[820px]"
           stickyLastColumn
+          pageSize={15}
           rowKey={(v) => v.id}
+          mobileCardRender={(v) => (
+            <div className="space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-[var(--pckal-text-primary)]">{v.storeName}</div>
+                  <div className="text-[11px] text-[var(--pckal-text-muted)]">
+                    @{v.ownerUsername} · {v.listingCount} listings
+                  </div>
+                </div>
+                <StatusBadge status={v.status} />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleQuickStatus(v)}
+                  className="px-2.5 py-1 rounded ring-1 ring-[var(--pckal-border-2)]"
+                >
+                  {v.status === 'active' ? 'Suspend' : 'Activate'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openEdit(v)}
+                  className="px-2.5 py-1 rounded bg-[#9929EA] text-white"
+                >
+                  Edit
+                </button>
+              </div>
+            </div>
+          )}
           empty={<EmptyState title="No vendors" hint="Create a vendor record linked to a user account." />}
         />
       )}
@@ -259,7 +359,11 @@ export function AdminVendorsPage() {
         width="max-w-xl"
         footer={
           <>
-            <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]"
+            >
               Cancel
             </button>
             <SubmitButton form="vendor-form" pending={saveSubmit.pending} pendingLabel="Saving…">
@@ -275,16 +379,31 @@ export function AdminVendorsPage() {
             value={form.userId ?? ''}
             onChange={(e) => setForm({ ...form, userId: e.target.value ? Number(e.target.value) : null })}
             disabled={Boolean(editing)}
-            hint={editing ? 'Owner cannot be changed after creation.' : undefined}
+            hint={
+              editing
+                ? 'Owner cannot be reassigned after creation.'
+                : 'Each user account can own at most one storefront (uq_vendors_user_id).'
+            }
             error={fieldErrors.userId}
           >
             <option value="">Select a user…</option>
             {eligibleUsers.map((u) => (
               <option key={u.id} value={u.id}>
-                {u.fullName} (@{u.username})
+                {u.fullName} (@{u.username}) · {u.roles.includes('vendor') ? 'has vendor role' : 'needs vendor role'}
               </option>
             ))}
           </SelectField>
+
+          {!editing && selectedOwner && !selectedOwner.roles.includes('vendor') && (
+            <div className="flex items-start gap-2 rounded-md bg-[var(--pckal-amber-bg)] text-[var(--pckal-amber-text)] ring-1 ring-[var(--pckal-amber-ring)] px-3 py-2 text-[11px]">
+              <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                @{selectedOwner.username} does not currently have the <span className="font-mono font-semibold">vendor</span>{' '}
+                role. Assign it under Admin → Users so they can switch into the Vendor workspace.
+              </span>
+            </div>
+          )}
+
           <TextInputField
             label="Store name"
             required
@@ -299,7 +418,7 @@ export function AdminVendorsPage() {
             onChange={(e) => setForm({ ...form, description: e.target.value })}
             error={fieldErrors.description}
           />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <TextInputField
               label="Phone"
               value={form.phone}

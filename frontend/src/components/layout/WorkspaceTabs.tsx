@@ -10,6 +10,7 @@ import {
   BarChart3,
   Boxes,
   Cpu,
+  Database,
   FolderTree,
   Layers,
   LayoutDashboard,
@@ -49,6 +50,7 @@ const ADMIN_TABS: WorkspaceTabItem[] = [
   { to: '/admin/categories', label: 'Categories', icon: FolderTree },
   { to: '/admin/listings', label: 'Listings', icon: Layers },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/admin/database', label: 'Database', icon: Database },
 ];
 
 export function WorkspaceTabs({ workspace }: { workspace: WorkspaceKind }) {
@@ -56,7 +58,7 @@ export function WorkspaceTabs({ workspace }: { workspace: WorkspaceKind }) {
   const label = workspace === 'vendor' ? 'Vendor workspace navigation' : 'Admin console navigation';
 
   return (
-    <div className="max-w-[1400px] mx-auto px-4 lg:px-6 pt-5">
+    <div className="max-w-[1200px] mx-auto px-4 lg:px-6 pt-5">
       <nav
         aria-label={label}
         className="flex items-center gap-5 border-b border-[var(--pckal-border-1)] overflow-x-auto no-scrollbar"

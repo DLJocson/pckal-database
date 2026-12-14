@@ -1,23 +1,25 @@
 /*
     File: frontend/src/pages/admin/AdminProductsPage.tsx
     Target Object(s): GET/POST/PATCH/DELETE /api/admin/products(/:id), GET /api/products/:id (spec prefill), GET /api/admin/categories
-    Description: Admin product catalog management — DataTable plus create/edit modal using shared form primitives with dynamic CPU_Specifications / GPU_Specifications sections and ConfirmModal delete confirmation.
+    Description: Admin product catalog management (max-w-[1200px]) — DataTable with search/type filters, race-safe edit hydration, and create/edit modal with DTO-supported CPU_Specifications / GPU_Specifications sections.
     Prerequisites: frontend/src/api/api-endpoints.ts adminApi.products/categories + catalogApi.product, DataTable.tsx, Modal.tsx, FormField.tsx
 */
 
-import { useMemo, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { adminApi, catalogApi } from '../../api/api-endpoints';
 import { useApi } from '../../hooks/useApi';
 import { formatDate } from '../../api/dto-mappers';
 import { DataTable, type DataTableColumn } from '../../components/ui/DataTable';
 import { ConfirmModal, Modal } from '../../components/ui/Modal';
 import { EmptyState, ErrorState } from '../../components/ui/EmptyState';
+import { Badge } from '../../components/ui/StatusBadge';
 import { showToast, toastError } from '../../components/ui/Toast';
 import type { AdminProductDto } from '../../types/api.types';
 import { DbBadge } from '../../components/ui/DbBadge';
 import { extractApiFormErrors, FormErrorSummary } from '../../components/ui/FieldError';
 import {
+  getInputClassName,
   SelectField,
   SubmitButton,
   TextareaField,
@@ -75,16 +77,36 @@ export function AdminProductsPage() {
   const [form, setForm] = useState<ProductForm>(EMPTY_FORM);
   const [initialForm, setInitialForm] = useState<ProductForm>(EMPTY_FORM);
   const [specsLoading, setSpecsLoading] = useState(false);
+  const editRequestRef = useRef(0);
+  const [typeFilter, setTypeFilter] = useState<'all' | ProductType>('all');
+  const [search, setSearch] = useState('');
   const saveSubmit = useFormSubmit();
   const deleteSubmit = useFormSubmit();
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const allProducts = products.data ?? [];
   const categoryOptions = categories.data ?? [];
   const isDirty = JSON.stringify(form) !== JSON.stringify(initialForm);
 
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allProducts.filter((p) => {
+      if (typeFilter !== 'all' && p.type !== typeFilter) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        (p.modelNumber?.toLowerCase().includes(q) ?? false) ||
+        p.categoryName.toLowerCase().includes(q)
+      );
+    });
+  }, [allProducts, typeFilter, search]);
+
   const openCreate = () => {
+    editRequestRef.current += 1;
     setEditing(null);
+    setSpecsLoading(false);
     setForm(EMPTY_FORM);
     setInitialForm(EMPTY_FORM);
     setError(null);
@@ -93,6 +115,7 @@ export function AdminProductsPage() {
   };
 
   const openEdit = async (p: AdminProductDto) => {
+    const reqId = ++editRequestRef.current;
     setEditing(p);
     setError(null);
     setFieldErrors({});
@@ -112,6 +135,7 @@ export function AdminProductsPage() {
     setInitialForm(baseForm);
     try {
       const detail = await catalogApi.product(p.id);
+      if (editRequestRef.current !== reqId) return;
       const hydrated: ProductForm = {
         ...baseForm,
         type: detail.type,
@@ -140,7 +164,9 @@ export function AdminProductsPage() {
     } catch {
       // Specs stay blank; admin can still edit base fields.
     } finally {
-      setSpecsLoading(false);
+      if (editRequestRef.current === reqId) {
+        setSpecsLoading(false);
+      }
     }
   };
 
@@ -259,7 +285,7 @@ export function AdminProductsPage() {
         render: (p) => (
           <div>
             <div className="font-medium text-[var(--pckal-text-primary)]">{p.name}</div>
-            <div className="text-[10px] text-[var(--pckal-text-muted)]">
+            <div className="text-[10px] font-mono text-[var(--pckal-text-muted)]">
               #{p.id} · {formatDate(p.createdAt)}
             </div>
           </div>
@@ -273,7 +299,7 @@ export function AdminProductsPage() {
         render: (p) => (
           <span className="text-[var(--pckal-text-muted)]">
             {p.brand}
-            {p.modelNumber ? ` · ${p.modelNumber}` : ''}
+            {p.modelNumber ? <span className="font-mono"> · {p.modelNumber}</span> : ''}
           </span>
         ),
       },
@@ -289,7 +315,11 @@ export function AdminProductsPage() {
         header: 'Type',
         sortable: true,
         sortValue: (p) => p.type,
-        render: (p) => <span className="text-[var(--pckal-text-secondary)] capitalize">{p.type}</span>,
+        render: (p) => (
+          <Badge tone={p.type === 'cpu' ? 'indigo' : p.type === 'gpu' ? 'emerald' : 'slate'}>
+            {p.type.toUpperCase()}
+          </Badge>
+        ),
       },
       {
         key: 'listingCount',
@@ -330,12 +360,10 @@ export function AdminProductsPage() {
   );
 
   return (
-    <div className="pckal-view-enter max-w-[1400px] mx-auto px-4 lg:px-6 py-6">
-      <div className="flex items-center justify-between mb-5">
+    <div className="pckal-view-enter max-w-[1200px] mx-auto px-4 lg:px-6 py-6">
+      <div className="flex items-center justify-between mb-5 flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">
-            Products
-          </h1>
+          <h1 className="text-xl font-bold text-[var(--pckal-text-primary)] tracking-tight">Products</h1>
           <p className="text-sm text-[var(--pckal-text-muted)] mt-1 flex flex-wrap items-center gap-2">
             <span>Catalog items and their CPU/GPU specifications.</span>
             <DbBadge obj="Products" />
@@ -346,8 +374,46 @@ export function AdminProductsPage() {
           onClick={openCreate}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#9929EA] text-white text-sm font-medium hover:bg-[#8a1fd4]"
         >
-          <Plus className="w-4 h-4" /> New product
+          <Plus className="w-4 h-4" aria-hidden="true" /> New product
         </button>
+      </div>
+
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter products by type">
+          {(['all', 'cpu', 'gpu', 'other'] as const).map((t) => {
+            const active = typeFilter === t;
+            const count = t === 'all' ? allProducts.length : allProducts.filter((p) => p.type === t).length;
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setTypeFilter(t)}
+                className={`px-3 py-1 rounded-full text-xs font-medium ring-1 uppercase transition-colors ${
+                  active
+                    ? 'bg-[#9929EA] text-white ring-[#9929EA]'
+                    : 'bg-[var(--pckal-surface-1)] text-[var(--pckal-text-secondary)] ring-[var(--pckal-border-2)] hover:bg-[var(--pckal-hover)]'
+                }`}
+              >
+                {t} ({count})
+              </button>
+            );
+          })}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search
+            className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--pckal-text-muted)]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label="Search products"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, brand, model…"
+            className={getInputClassName({ className: '!pl-8 !py-1.5 !text-xs' })}
+          />
+        </div>
       </div>
 
       {products.error ? (
@@ -355,13 +421,45 @@ export function AdminProductsPage() {
       ) : (
         <DataTable
           columns={columns}
-          rows={products.data ?? []}
+          rows={filteredProducts}
           loading={products.loading}
           caption="Platform products"
-          minWidthClass="min-w-[860px]"
+          minWidthClass="min-w-[820px]"
           stickyLastColumn
+          pageSize={15}
           rowKey={(p) => p.id}
-          empty={<EmptyState title="No products" />}
+          mobileCardRender={(p) => (
+            <div className="space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-semibold text-[var(--pckal-text-primary)]">{p.name}</div>
+                  <div className="text-[11px] text-[var(--pckal-text-muted)]">
+                    {p.brand} · {p.categoryName} · {p.listingCount} listings
+                  </div>
+                </div>
+                <Badge tone={p.type === 'cpu' ? 'indigo' : p.type === 'gpu' ? 'emerald' : 'slate'}>
+                  {p.type.toUpperCase()}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEdit(p)}
+                  className="px-2.5 py-1 rounded bg-[#9929EA] text-white"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleting(p)}
+                  className="px-2.5 py-1 rounded ring-1 ring-[var(--pckal-rose-ring)] text-[var(--pckal-danger-text)]"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          )}
+          empty={<EmptyState title="No matching products" />}
         />
       )}
 
@@ -373,7 +471,11 @@ export function AdminProductsPage() {
         width="max-w-2xl"
         footer={
           <>
-            <button type="button" onClick={() => setCreating(false)} className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]">
+            <button
+              type="button"
+              onClick={() => setCreating(false)}
+              className="px-3 py-1.5 text-xs text-[var(--pckal-text-muted)]"
+            >
               Cancel
             </button>
             <SubmitButton
@@ -388,77 +490,83 @@ export function AdminProductsPage() {
         }
       >
         <form id="product-form" onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <TextInputField
-              label="Name"
-              required
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              error={fieldErrors.name}
-            />
-            <TextInputField
-              label="Brand"
-              required
-              value={form.brand}
-              onChange={(e) => setForm({ ...form, brand: e.target.value })}
-              error={fieldErrors.brand}
-            />
-            <TextInputField
-              label="Model number"
-              mono
-              value={form.modelNumber}
-              onChange={(e) => setForm({ ...form, modelNumber: e.target.value })}
-              error={fieldErrors.modelNumber}
-            />
-            <TextInputField
-              label="Variant"
-              value={form.variant}
-              onChange={(e) => setForm({ ...form, variant: e.target.value })}
-              placeholder="e.g. 16GB kit"
-              error={fieldErrors.variant}
+          <div className="border border-[var(--pckal-border-1)] rounded-lg p-3.5 space-y-3">
+            <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] flex items-center gap-2">
+              <span>General product details</span>
+              <DbBadge obj="Products" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <TextInputField
+                label="Name"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                error={fieldErrors.name}
+              />
+              <TextInputField
+                label="Brand"
+                required
+                value={form.brand}
+                onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                error={fieldErrors.brand}
+              />
+              <TextInputField
+                label="Model number"
+                mono
+                value={form.modelNumber}
+                onChange={(e) => setForm({ ...form, modelNumber: e.target.value })}
+                error={fieldErrors.modelNumber}
+              />
+              <TextInputField
+                label="Variant"
+                value={form.variant}
+                onChange={(e) => setForm({ ...form, variant: e.target.value })}
+                placeholder="e.g. 16GB kit"
+                error={fieldErrors.variant}
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <SelectField
+                label="Category"
+                required
+                value={form.categoryId ?? ''}
+                onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : null })}
+                error={fieldErrors.categoryId}
+              >
+                <option value="">Select…</option>
+                {categoryOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.parentName ? `${c.parentName} › ${c.name}` : c.name}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Specification subtype"
+                value={form.type}
+                onChange={(e) => setForm({ ...form, type: e.target.value as ProductType })}
+                error={fieldErrors.type}
+              >
+                <option value="other">Other component</option>
+                <option value="cpu">CPU</option>
+                <option value="gpu">GPU</option>
+              </SelectField>
+            </div>
+            <TextareaField
+              label="Description"
+              rows={2}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              error={fieldErrors.description}
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <SelectField
-              label="Category"
-              required
-              value={form.categoryId ?? ''}
-              onChange={(e) => setForm({ ...form, categoryId: e.target.value ? Number(e.target.value) : null })}
-              error={fieldErrors.categoryId}
-            >
-              <option value="">Select…</option>
-              {categoryOptions.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.parentName ? `${c.parentName} › ${c.name}` : c.name}
-                </option>
-              ))}
-            </SelectField>
-            <SelectField
-              label="Type"
-              value={form.type}
-              onChange={(e) => setForm({ ...form, type: e.target.value as ProductType })}
-              error={fieldErrors.type}
-            >
-              <option value="other">Other component</option>
-              <option value="cpu">CPU</option>
-              <option value="gpu">GPU</option>
-            </SelectField>
-          </div>
-          <TextareaField
-            label="Description"
-            rows={2}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            error={fieldErrors.description}
-          />
 
           {form.type === 'cpu' && (
-            <div className="border border-[var(--pckal-border-1)] rounded-md p-3.5 space-y-3">
+            <div className="border border-[var(--pckal-border-1)] rounded-lg p-3.5 space-y-3 bg-[var(--pckal-surface-2)]/50">
               <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] flex items-center gap-2">
                 <span>CPU specifications</span>
                 <DbBadge obj="CPU_Specifications" />
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <TextInputField
                   label="Socket"
                   required
@@ -523,12 +631,12 @@ export function AdminProductsPage() {
           )}
 
           {form.type === 'gpu' && (
-            <div className="border border-[var(--pckal-border-1)] rounded-md p-3.5 space-y-3">
+            <div className="border border-[var(--pckal-border-1)] rounded-lg p-3.5 space-y-3 bg-[var(--pckal-surface-2)]/50">
               <div className="text-xs font-semibold text-[var(--pckal-text-secondary)] flex items-center gap-2">
                 <span>GPU specifications</span>
                 <DbBadge obj="GPU_Specifications" />
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <TextInputField
                   label="Chipset"
                   required

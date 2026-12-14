@@ -38,6 +38,7 @@ import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage';
 import { AdminListingsPage } from './pages/admin/AdminListingsPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
+import { AdminDatabasePage } from './pages/admin/AdminDatabasePage';
 
 function roleHome(role: string | undefined): string {
   if (role === 'administrator') return '/admin/reports';
@@ -205,6 +206,7 @@ function AppShell() {
               <Route path="/admin/categories" element={<AdminCategoriesPage />} />
               <Route path="/admin/listings" element={<AdminListingsPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
+              <Route path="/admin/database" element={<AdminDatabasePage />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

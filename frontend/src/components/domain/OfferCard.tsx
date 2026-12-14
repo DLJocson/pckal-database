@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/types/api.types.ts offer DTO, /api/cart/items endpoint
 */
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Badge, StockBadge } from '../ui/StatusBadge';
 import { DbBadge } from '../ui/DbBadge';
@@ -22,11 +22,15 @@ export function OfferCard({
   offer,
   best = false,
   vendorRating,
+  heading,
+  subtitle,
   onAdded,
 }: {
   offer: OfferDto;
   best?: boolean;
   vendorRating?: { average: number | null; count: number };
+  heading?: ReactNode;
+  subtitle?: ReactNode;
   onAdded?: () => void;
 }) {
   const { isAuthenticated } = useAuth();
@@ -67,7 +71,7 @@ export function OfferCard({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-sm font-medium text-[var(--pckal-text-primary)]">{offer.vendorName}</span>
+            {heading ?? <span className="text-sm font-medium text-[var(--pckal-text-primary)]">{offer.vendorName}</span>}
             {best && (
               <Badge tone="indigo">
                 <Sparkles className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
@@ -75,6 +79,7 @@ export function OfferCard({
               </Badge>
             )}
           </div>
+          {subtitle && <div className="text-[11px] text-[var(--pckal-text-muted)] mt-0.5">{subtitle}</div>}
           {vendorRating && vendorRating.count > 0 && (
             <div className="flex items-center gap-1 mt-0.5">
               <RatingStars

@@ -5,7 +5,7 @@
     Prerequisites: frontend/src/types/api.types.ts
 */
 
-import type { PaymentMethod, ProductDto } from '../types/api.types';
+import type { PaymentMethod, ProductDto, ShipmentDto } from '../types/api.types';
 
 export const formatPHP = (n: number | null | undefined): string =>
   `₱${Number(n ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -62,3 +62,37 @@ export const titleCase = (value: string | null | undefined): string => {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 };
+
+export interface NormalizedShipment {
+  shipmentId: number;
+  vendorOrderId: number;
+  status: string;
+  carrierName: string | null;
+  trackingNumber: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+}
+
+/** Normalize snake_case Shipments rows returned by GET/PATCH /vendor/orders/:id/shipments. */
+export function normalizeShipment(s: ShipmentDto): NormalizedShipment {
+  return {
+    shipmentId: s.shipment_id,
+    vendorOrderId: s.vendor_order_id,
+    status: s.shipment_status,
+    carrierName: s.carrier_name,
+    trackingNumber: s.tracking_number,
+    shippedAt: s.shipped_at,
+    deliveredAt: s.delivered_at,
+  };
+}
+
+/** Build a product display title without repeating the brand prefix. */
+export function productDisplayName(brand: string | null | undefined, name: string): string {
+  const trimmedBrand = brand?.trim() ?? '';
+  const trimmedName = name.trim();
+  if (!trimmedBrand) return trimmedName;
+  if (trimmedName.toLowerCase().startsWith(trimmedBrand.toLowerCase())) {
+    return trimmedName;
+  }
+  return `${trimmedBrand} ${trimmedName}`;
+}
