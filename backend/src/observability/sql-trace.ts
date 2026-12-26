@@ -6,10 +6,12 @@
 */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import type { Pool, PoolConnection } from 'mysql2/promise';
 
-export type CrudOp = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'PROC' | 'TRIGGER' | 'ERROR';
+export type CrudOp = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'PROC' | 'TRIGGER' | 'TRANSACTION' | 'ERROR';
 
 export interface SqlTraceEvent {
   crudOp: CrudOp;
@@ -38,6 +40,10 @@ const OP_MAP: Record<string, CrudOp> = {
   UPDATE: 'UPDATE',
   DELETE: 'DELETE',
   CALL: 'PROC',
+  START: 'TRANSACTION',
+  BEGIN: 'TRANSACTION',
+  COMMIT: 'TRANSACTION',
+  ROLLBACK: 'TRANSACTION',
 };
 
 function sqlTextOf(sql: unknown): string {
@@ -53,28 +59,83 @@ function classify(text: string): { op: CrudOp; object: string } | null {
   const op = head ? OP_MAP[head] : undefined;
   if (!op) return null;
   let object = 'unknown';
-  if (op === 'PROC') {
+  if (op === 'TRANSACTION') {
+    object = 'transaction';
+  } else if (op === 'PROC') {
     object = /\bCALL\s+[`"']?([\w.]+)/i.exec(text)?.[1] ?? 'unknown';
   } else if (op === 'UPDATE') {
     object = /\bUPDATE\s+[`"']?([\w.]+)/i.exec(text)?.[1] ?? 'unknown';
+  } else if (op === 'READ') {
+    // SELECT ... INTO <variable> is common inside procedures — prefer FROM
+    // so the object is the table, not the local variable.
+    object =
+      /\bFROM\s+[`"']?([\w.]+)/i.exec(text)?.[1] ??
+      /\bfn_\w+/i.exec(text)?.[0] ??
+      'unknown';
   } else {
-    object = /\b(?:FROM|INTO)\s+[`"']?([\w.]+)/i.exec(text)?.[1] ?? 'unknown';
+    object =
+      /\b(?:FROM|INTO)\s+[`"']?([\w.]+)/i.exec(text)?.[1] ??
+      /\b(fn_\w+)/i.exec(text)?.[1] ??
+      'unknown';
   }
   return { op, object };
 }
+
+/*
+    The mysql2 driver only observes the CALL itself — statements inside a
+    procedure execute server-side and never reach the client. For demo
+    observability we surface the procedure's source SQL (from
+    database/04_programmability/procedures/<name>.sql) as the logged
+    statement so the SQL Log shows what the procedure actually does.
+*/
+const procSourceCache = new Map<string, string>();
+
+function procedureSource(procName: string): string {
+  const cached = procSourceCache.get(procName);
+  if (cached !== undefined) return cached;
+  let body = '';
+  try {
+    const file = path.resolve(
+      process.cwd(),
+      '..',
+      'database',
+      '04_programmability',
+      'procedures',
+      `${procName}.sql`,
+    );
+    const src = readFileSync(file, 'utf8');
+    const start = src.indexOf('CREATE PROCEDURE');
+    const end = src.lastIndexOf('END$$');
+    if (start !== -1 && end > start) body = src.slice(start, end + 'END'.length);
+  } catch {
+    // Procedure source unavailable — caller falls back to the CALL text.
+  }
+  procSourceCache.set(procName, body);
+  return body;
+}
+
+const TRIGGER_INVENTORY_BODY = `UPDATE Inventory
+   SET quantity_on_hand = quantity_on_hand + NEW.quantity_change
+ WHERE vendor_product_id = NEW.vendor_product_id;
+-- guards: SIGNAL SQLSTATE '45000' on missing inventory row or negative stock`;
+
+const TRIGGER_PROMOTION_BODY = `-- BEFORE trigger on Promotions:
+--   SIGNAL SQLSTATE '45000' when end_date < start_date
+--   SIGNAL SQLSTATE '45000' when an overlapping promotion exists
+--   for the same vendor_product_id`;
 
 const TRIGGERS_BY_OP: Partial<Record<CrudOp, Record<string, { object: string; statement: string }[]>>> = {
   CREATE: {
     Inventory_Transactions: [
       {
         object: 'trg_inventory_transaction_after_insert',
-        statement: '-- AFTER INSERT ON Inventory_Transactions (updates Inventory.quantity_on_hand)',
+        statement: TRIGGER_INVENTORY_BODY,
       },
     ],
     Promotions: [
       {
         object: 'trg_promotion_before_insert',
-        statement: '-- BEFORE INSERT ON Promotions (validates date window)',
+        statement: TRIGGER_PROMOTION_BODY,
       },
     ],
   },
@@ -82,7 +143,7 @@ const TRIGGERS_BY_OP: Partial<Record<CrudOp, Record<string, { object: string; st
     Promotions: [
       {
         object: 'trg_promotion_before_update',
-        statement: '-- BEFORE UPDATE ON Promotions (validates date window)',
+        statement: TRIGGER_PROMOTION_BODY,
       },
     ],
   },
@@ -91,6 +152,12 @@ const TRIGGERS_BY_OP: Partial<Record<CrudOp, Record<string, { object: string; st
 const PROC_TRIGGERS: Record<string, string> = {
   sp_checkout_cart: 'trg_inventory_transaction_after_insert',
   sp_adjust_inventory: 'trg_inventory_transaction_after_insert',
+};
+
+const TRIGGER_BODIES: Record<string, string> = {
+  trg_inventory_transaction_after_insert: TRIGGER_INVENTORY_BODY,
+  trg_promotion_before_insert: TRIGGER_PROMOTION_BODY,
+  trg_promotion_before_update: TRIGGER_PROMOTION_BODY,
 };
 
 function inferTriggerEvents(op: CrudOp, object: string): SqlTraceEvent[] {
@@ -107,11 +174,44 @@ function inferTriggerEvents(op: CrudOp, object: string): SqlTraceEvent[] {
     }
   }
   if (op === 'PROC' && PROC_TRIGGERS[object]) {
+    const triggerName = PROC_TRIGGERS[object];
     events.push({
       crudOp: 'TRIGGER',
-      sqlObject: PROC_TRIGGERS[object],
-      sqlStatement: `-- AFTER INSERT ON Inventory_Transactions (written inside ${object})`,
+      sqlObject: triggerName,
+      sqlStatement: TRIGGER_BODIES[triggerName] ?? '',
       message: `Inferred trigger fired inside procedure ${object}`,
+    });
+  }
+  return events;
+}
+
+/*
+    Statements inside a procedure never reach the mysql2 client, so the trace
+    expands each CALL into the SQL statements found in the procedure source
+    (database/04_programmability/procedures/<name>.sql). These are inferred —
+    control-flow branches may not all execute — and are labelled as such.
+*/
+function inferredProcedureEvents(procName: string): SqlTraceEvent[] {
+  const body = procedureSource(procName);
+  if (!body) return [];
+  const begin = body.indexOf('BEGIN');
+  const end = body.lastIndexOf('END');
+  if (begin === -1 || end <= begin) return [];
+  const inner = body.slice(begin + 'BEGIN'.length, end);
+  const events: SqlTraceEvent[] = [];
+  for (const raw of inner.split(';')) {
+    // Strip leading comments/whitespace so the first keyword is visible.
+    const fragment = raw.replace(/^(?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/, '').trim();
+    if (!fragment) continue;
+    const meta = classify(fragment);
+    if (!meta) continue;
+    events.push({
+      crudOp: meta.op,
+      sqlObject: meta.object,
+      // Collapse whitespace — the trace header has a strict size budget and
+      // the drawer wraps long lines anyway.
+      sqlStatement: fragment.replace(/\s+/g, ' ').trim().slice(0, MAX_STATEMENT_LENGTH),
+      message: `Inside ${procName} (inferred)`,
     });
   }
   return events;
@@ -177,6 +277,9 @@ function wrapQueryFn(fn: AnyQueryFn): AnyQueryFn {
             sqlStatement: statement,
             message: describeResult(result),
           });
+          if (meta.op === 'PROC') {
+            for (const ev of inferredProcedureEvents(meta.object)) record(ev);
+          }
           for (const t of inferTriggerEvents(meta.op, meta.object)) record(t);
         }
         return result;

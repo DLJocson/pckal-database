@@ -37,6 +37,7 @@ import { AdminVendorsPage } from './pages/admin/AdminVendorsPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage';
 import { AdminListingsPage } from './pages/admin/AdminListingsPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
 import { AdminReportsPage } from './pages/admin/AdminReportsPage';
 import { AdminDatabasePage } from './pages/admin/AdminDatabasePage';
 
@@ -233,6 +234,7 @@ function AppShell() {
               <Route path="/admin/products" element={<AdminProductsPage />} />
               <Route path="/admin/categories" element={<AdminCategoriesPage />} />
               <Route path="/admin/listings" element={<AdminListingsPage />} />
+              <Route path="/admin/orders" element={<AdminOrdersPage />} />
               <Route path="/admin/reports" element={<AdminReportsPage />} />
               <Route path="/admin/database" element={<AdminDatabasePage />} />
             </Route>

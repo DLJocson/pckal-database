@@ -10,7 +10,7 @@ import { Terminal, X } from 'lucide-react';
 import { useDebug, type CrudOp, type SqlLogEntry } from '../../context/DebugContext';
 import { ConfirmModal, lockBodyScroll, unlockBodyScroll } from '../ui/Modal';
 
-const CRUD_FILTERS: (CrudOp | 'all')[] = ['all', 'CREATE', 'READ', 'UPDATE', 'DELETE', 'PROC', 'TRIGGER', 'ERROR'];
+const CRUD_FILTERS: (CrudOp | 'all')[] = ['all', 'CREATE', 'READ', 'UPDATE', 'DELETE', 'PROC', 'TRIGGER', 'TRANSACTION', 'ERROR'];
 
 function timeOf(entry: SqlLogEntry): string {
   return new Date(entry.at).toLocaleTimeString();
@@ -140,7 +140,7 @@ export function SqlLogDrawer() {
               SQL execution log
             </h2>
             <div id="sql-drawer-subtitle" className="text-[11px] text-[var(--pckal-terminal-muted)] mt-1">
-              Live trace from the backend · retained history is capped at 25 events
+              Live trace from the backend · retained history is capped at 200 events
             </div>
           </div>
           <button

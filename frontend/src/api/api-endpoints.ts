@@ -9,6 +9,8 @@ import { api, downloadCsv } from './api-client';
 import type {
   AdminCategoryDto,
   AdminListingDto,
+  AdminOrderDetailDto,
+  AdminOrderListItemDto,
   AdminProductDto,
   AdminUserDto,
   AdminVendorDto,
@@ -335,6 +337,11 @@ export const adminApi = {
       }>,
     ) => api.patch<AdminListingDto>(`/admin/listings/${vendorProductId}`, body),
     delete: (vendorProductId: number) => api.delete<void>(`/admin/listings/${vendorProductId}`),
+  },
+
+  orders: {
+    list: () => api.get<AdminOrderListItemDto[]>('/admin/orders'),
+    get: (id: number) => api.get<AdminOrderDetailDto>(`/admin/orders/${id}`),
   },
 
   reports: {

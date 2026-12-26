@@ -15,6 +15,7 @@ import {
   Layers,
   LayoutDashboard,
   Package,
+  Receipt,
   Star,
   Store,
   Tag,
@@ -49,6 +50,7 @@ const ADMIN_TABS: WorkspaceTabItem[] = [
   { to: '/admin/products', label: 'Products', icon: Cpu },
   { to: '/admin/categories', label: 'Categories', icon: FolderTree },
   { to: '/admin/listings', label: 'Listings', icon: Layers },
+  { to: '/admin/orders', label: 'Orders', icon: Receipt },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3 },
   { to: '/admin/database', label: 'Database', icon: Database },
 ];

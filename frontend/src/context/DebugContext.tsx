@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-export type CrudOp = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'PROC' | 'TRIGGER' | 'ERROR';
+export type CrudOp = 'CREATE' | 'READ' | 'UPDATE' | 'DELETE' | 'PROC' | 'TRIGGER' | 'TRANSACTION' | 'ERROR';
 
 export interface SqlTraceEvent {
   crudOp: CrudOp;
@@ -33,7 +33,7 @@ export interface SqlTracePayload {
 
 const SHOW_SQL_KEY = 'pckal-show-sql';
 const PRESENTATION_KEY = 'pckal-presentation-mode';
-const RETAINED_LIMIT = 25;
+const RETAINED_LIMIT = 200;
 
 interface DebugContextValue {
   showSql: boolean;
@@ -117,7 +117,7 @@ export function DebugProvider({ children }: { children: ReactNode }) {
         status: payload.status,
         at: now,
       }));
-      // Newest first, retained capped at 25.
+      // Newest first, retained capped at RETAINED_LIMIT.
       return [...fresh.reverse(), ...prev].slice(0, RETAINED_LIMIT);
     });
     setTotalSqlEvents((t) => t + payload.events.length);

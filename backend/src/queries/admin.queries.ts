@@ -246,4 +246,35 @@ export const adminQueries = {
     WHERE vendor_product_id = ?`,
 
   deleteAdminListing: `DELETE FROM Vendor_Products WHERE vendor_product_id = ?`,
+
+  // ---------- Platform orders (admin oversight) ----------
+
+  listAdminOrders: `
+    SELECT o.order_id, o.order_status, o.order_date, o.completion_date,
+           u.username AS customer_username, u.full_name AS customer_name,
+           pay.payment_method, pay.payment_status, pay.transaction_reference,
+           pay.amount_paid, pay.paid_at,
+           (SELECT COUNT(*) FROM Order_Items oi
+              JOIN Vendor_Orders vo ON vo.vendor_order_id = oi.vendor_order_id
+             WHERE vo.order_id = o.order_id) AS item_count,
+           (SELECT COUNT(DISTINCT vo.vendor_id) FROM Vendor_Orders vo
+             WHERE vo.order_id = o.order_id) AS vendor_count,
+           (SELECT GROUP_CONCAT(DISTINCT v.store_name ORDER BY v.store_name SEPARATOR ', ')
+              FROM Vendor_Orders vo
+              JOIN Vendors v ON v.vendor_id = vo.vendor_id
+             WHERE vo.order_id = o.order_id) AS vendors
+    FROM Orders o
+    JOIN Users u ON u.user_id = o.user_id
+    LEFT JOIN Payments pay ON pay.order_id = o.order_id
+    ORDER BY o.order_date DESC, o.order_id DESC`,
+
+  adminOrderById: `
+    SELECT o.order_id, o.order_status, o.shipping_address, o.order_date, o.completion_date,
+           u.username AS customer_username, u.full_name AS customer_name,
+           pay.payment_method, pay.payment_status, pay.transaction_reference,
+           pay.amount_paid, pay.paid_at
+    FROM Orders o
+    JOIN Users u ON u.user_id = o.user_id
+    LEFT JOIN Payments pay ON pay.order_id = o.order_id
+    WHERE o.order_id = ?`,
 };

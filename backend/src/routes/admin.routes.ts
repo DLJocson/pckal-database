@@ -228,6 +228,24 @@ adminRouter.delete('/listings/:id', validate({ params: idParamSchema }), async (
   }
 });
 
+// ---------- Orders (platform-wide oversight) ----------
+adminRouter.get('/orders', async (_req, res, next) => {
+  try {
+    res.json(await adminService.listOrders());
+  } catch (err) {
+    next(err);
+  }
+});
+
+adminRouter.get('/orders/:id', validate({ params: idParamSchema }), async (req, res, next) => {
+  try {
+    const { id } = req.validated?.params as { id: number };
+    res.json(await adminService.getOrder(id));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ---------- Reports ----------
 // The .csv route must be registered before :reportName so Express prefers it.
 adminRouter.get('/reports/:reportName.csv', validate({ params: reportParamSchema }), async (req, res, next) => {

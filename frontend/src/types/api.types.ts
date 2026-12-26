@@ -465,6 +465,30 @@ export interface AdminListingDto {
   lowStockThreshold: number;
 }
 
+export interface AdminOrderListItemDto {
+  id: number;
+  customerName: string;
+  customerUsername: string;
+  status: string;
+  orderDate: string;
+  completionDate: string | null;
+  itemCount: number;
+  vendorCount: number;
+  vendors: string | null;
+  payment: {
+    method: string;
+    status: string;
+    reference: string | null;
+    amount: number;
+    paidAt: string | null;
+  } | null;
+}
+
+export interface AdminOrderDetailDto extends OrderDto {
+  customerName: string;
+  customerUsername: string;
+}
+
 // ---------- Reports ----------
 
 export type ReportName =

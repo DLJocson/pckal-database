@@ -9,6 +9,8 @@
           Skip step 1 and run steps 2 and 3.
 */
 
+ALTER TABLE pckal_db.Orders AUTO_INCREMENT = 49;
+
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE pckal_db;
 

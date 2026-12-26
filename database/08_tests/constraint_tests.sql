@@ -7,6 +7,8 @@
 
 USE pckal_db;
 
+DROP TEMPORARY TABLE IF EXISTS constraint_results;
+
 CREATE TEMPORARY TABLE constraint_results (
     test_name VARCHAR(120) NOT NULL,
     status     VARCHAR(10) NOT NULL,
